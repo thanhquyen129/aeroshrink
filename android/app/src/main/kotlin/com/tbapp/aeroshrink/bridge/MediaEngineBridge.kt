@@ -5,18 +5,35 @@ import android.os.Handler
 import android.os.Looper
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.common.ThermalMonitor
+import com.tbapp.aeroshrink.engine.image.ImageConcurrencyLimiter
+import com.tbapp.aeroshrink.engine.image.PerceptualImageCompressor
+import com.tbapp.aeroshrink.engine.image.ThermalThrottledException
 import io.flutter.plugin.common.BinaryMessenger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Pigeon HostApi bridge connecting Flutter to native `StorageGuard` and `ThermalMonitor`.
+ * Pigeon HostApi bridge connecting Flutter to native `StorageGuard`, `ThermalMonitor`,
+ * and hardware/OS-accelerated `PerceptualImageCompressor`.
  */
 class MediaEngineBridge(
     private val storageGuard: StorageGuard,
     private val thermalMonitor: ThermalMonitor,
     private val onThermalLevelChanged: (DeviceThermalLevel) -> Unit,
+    private val onProgressChanged: (String, Double) -> Unit = { _, _ -> },
+    private val imageCompressor: PerceptualImageCompressor = PerceptualImageCompressor(storageGuard),
+    private val imageConcurrencyLimiter: ImageConcurrencyLimiter = ImageConcurrencyLimiter(
+        thermalLevelProvider = { thermalMonitor.currentThermalLevel() },
+    ),
+    private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val mainHandler: Handler? = null,
 ) : MediaEngineHostApi {
@@ -28,11 +45,13 @@ class MediaEngineBridge(
         storageGuard = StorageGuard(applicationContext.applicationContext.cacheDir),
         thermalMonitor = ThermalMonitor(applicationContext.applicationContext),
         onThermalLevelChanged = createProgressThermalCallback(binaryMessenger),
+        onProgressChanged = createProgressUpdateCallback(binaryMessenger),
         mainHandler = Handler(Looper.getMainLooper()),
     )
 
     private val cancelledTaskIds = ConcurrentHashMap.newKeySet<String>()
     private val disposed = AtomicBoolean(false)
+    private val bridgeScope = CoroutineScope(SupervisorJob() + backgroundDispatcher)
 
     fun start() {
         if (disposed.get()) {
@@ -43,14 +62,10 @@ class MediaEngineBridge(
             if (disposed.get()) {
                 return@startListening
             }
-            val handler = mainHandler
-            if (handler != null) {
-                handler.post {
-                    if (!disposed.get()) {
-                        onThermalLevelChanged(level)
-                    }
-                }
-            } else {
+            bridgeScope.launch {
+                imageConcurrencyLimiter.refreshThermalPolicy()
+            }
+            dispatchToMain {
                 onThermalLevelChanged(level)
             }
         }
@@ -60,6 +75,7 @@ class MediaEngineBridge(
         if (disposed.compareAndSet(false, true)) {
             thermalMonitor.stopListening()
             cancelledTaskIds.clear()
+            bridgeScope.cancel()
         }
     }
 
@@ -68,27 +84,41 @@ class MediaEngineBridge(
         callback: (Result<CompressionResult>) -> Unit,
     ) {
         val startedAtMs = clockMillis()
-        try {
-            if (cancelledTaskIds.remove(request.taskId)) {
-                callback(
-                    Result.success(
-                        CompressionResult(
-                            taskId = request.taskId,
-                            status = CompressionStatus.CANCELLED,
-                            originalSizeBytes = 0L,
-                            compressedSizeBytes = 0L,
-                            durationMs = elapsedSince(startedAtMs),
-                            errorCode = CompressionErrorCode.NONE,
-                            outputTempPath = null,
-                            outputMimeType = null,
-                            errorMessage = "Task was cancelled before execution.",
-                        ),
-                    ),
-                )
-                return
-            }
 
-            if (request.inputPath.isBlank()) {
+        if (cancelledTaskIds.remove(request.taskId)) {
+            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+            callback(
+                Result.success(
+                    cancelledResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = 0L,
+                        durationMs = elapsedSince(startedAtMs),
+                        message = "Task was cancelled before execution.",
+                    ),
+                ),
+            )
+            return
+        }
+
+        if (request.inputPath.isBlank()) {
+            callback(
+                Result.success(
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = 0L,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.CORRUPTED_INPUT,
+                        errorMessage = "Input file path is blank.",
+                    ),
+                ),
+            )
+            return
+        }
+
+        val inputFile = File(request.inputPath)
+        val originalSizeBytes: Long
+        try {
+            if (!inputFile.exists() || !inputFile.isFile) {
                 callback(
                     Result.success(
                         failedResult(
@@ -96,46 +126,13 @@ class MediaEngineBridge(
                             originalSizeBytes = 0L,
                             durationMs = elapsedSince(startedAtMs),
                             errorCode = CompressionErrorCode.CORRUPTED_INPUT,
-                            errorMessage = "Input file path is blank.",
+                            errorMessage = "Input file does not exist or is not a file: ${request.inputPath}",
                         ),
                     ),
                 )
                 return
             }
-
-            val inputFile = File(request.inputPath)
-            val originalSizeBytes: Long
-            try {
-                if (!inputFile.exists() || !inputFile.isFile) {
-                    callback(
-                        Result.success(
-                            failedResult(
-                                taskId = request.taskId,
-                                originalSizeBytes = 0L,
-                                durationMs = elapsedSince(startedAtMs),
-                                errorCode = CompressionErrorCode.CORRUPTED_INPUT,
-                                errorMessage = "Input file does not exist or is not a file: ${request.inputPath}",
-                            ),
-                        ),
-                    )
-                    return
-                }
-                if (!inputFile.canRead()) {
-                    callback(
-                        Result.success(
-                            failedResult(
-                                taskId = request.taskId,
-                                originalSizeBytes = 0L,
-                                durationMs = elapsedSince(startedAtMs),
-                                errorCode = CompressionErrorCode.PERMISSION_DENIED,
-                                errorMessage = "Permission denied reading input file: ${request.inputPath}",
-                            ),
-                        ),
-                    )
-                    return
-                }
-                originalSizeBytes = inputFile.length()
-            } catch (securityException: SecurityException) {
+            if (!inputFile.canRead()) {
                 callback(
                     Result.success(
                         failedResult(
@@ -143,63 +140,61 @@ class MediaEngineBridge(
                             originalSizeBytes = 0L,
                             durationMs = elapsedSince(startedAtMs),
                             errorCode = CompressionErrorCode.PERMISSION_DENIED,
-                            errorMessage = securityException.message ?: "Permission denied reading input file.",
+                            errorMessage = "Permission denied reading input file: ${request.inputPath}",
                         ),
                     ),
                 )
                 return
             }
-
-            if (originalSizeBytes <= 0L) {
-                callback(
-                    Result.success(
-                        failedResult(
-                            taskId = request.taskId,
-                            originalSizeBytes = 0L,
-                            durationMs = elapsedSince(startedAtMs),
-                            errorCode = CompressionErrorCode.CORRUPTED_INPUT,
-                            errorMessage = "Input file is empty (0 bytes).",
-                        ),
+            originalSizeBytes = inputFile.length()
+        } catch (securityException: SecurityException) {
+            callback(
+                Result.success(
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = 0L,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.PERMISSION_DENIED,
+                        errorMessage = securityException.message ?: "Permission denied reading input file.",
                     ),
-                )
-                return
-            }
+                ),
+            )
+            return
+        }
 
-            val preflight = storageGuard.checkPreflight(originalSizeBytes)
-            if (!preflight.hasEnoughSpace) {
-                callback(
-                    Result.success(
-                        failedResult(
-                            taskId = request.taskId,
-                            originalSizeBytes = originalSizeBytes,
-                            durationMs = elapsedSince(startedAtMs),
-                            errorCode = CompressionErrorCode.INSUFFICIENT_STORAGE,
-                            errorMessage = "Insufficient free space: need > ${preflight.requiredBytes} bytes, available ${preflight.availableBytes} bytes.",
-                        ),
+        if (originalSizeBytes <= 0L) {
+            callback(
+                Result.success(
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = 0L,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.CORRUPTED_INPUT,
+                        errorMessage = "Input file is empty (0 bytes).",
                     ),
-                )
-                return
-            }
+                ),
+            )
+            return
+        }
 
-            if (cancelledTaskIds.remove(request.taskId)) {
-                callback(
-                    Result.success(
-                        CompressionResult(
-                            taskId = request.taskId,
-                            status = CompressionStatus.CANCELLED,
-                            originalSizeBytes = originalSizeBytes,
-                            compressedSizeBytes = 0L,
-                            durationMs = elapsedSince(startedAtMs),
-                            errorCode = CompressionErrorCode.NONE,
-                            outputTempPath = null,
-                            outputMimeType = null,
-                            errorMessage = "Task cancelled.",
-                        ),
+        val preflight = storageGuard.checkPreflight(originalSizeBytes)
+        if (!preflight.hasEnoughSpace) {
+            callback(
+                Result.success(
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.INSUFFICIENT_STORAGE,
+                        errorMessage = "Insufficient free space: need > ${preflight.requiredBytes} bytes, available ${preflight.availableBytes} bytes.",
                     ),
-                )
-                return
-            }
+                ),
+            )
+            return
+        }
 
+        if (request.mediaType == MediaType.VIDEO) {
+            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
             callback(
                 Result.success(
                     failedResult(
@@ -207,12 +202,107 @@ class MediaEngineBridge(
                         originalSizeBytes = originalSizeBytes,
                         durationMs = elapsedSince(startedAtMs),
                         errorCode = CompressionErrorCode.UNSUPPORTED_CODEC,
-                        errorMessage = "Hardware ${request.mediaType.name.lowercase()} engine will be enabled in Prompts 01 & 02.",
+                        errorMessage = "Hardware video engine will be enabled in Prompt 02.",
                     ),
                 ),
             )
-        } finally {
-            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+            return
+        }
+
+        bridgeScope.launch {
+            var keepOutput = false
+            try {
+                val result = imageConcurrencyLimiter.withPermit(
+                    isCancelled = { cancelledTaskIds.contains(request.taskId) || disposed.get() },
+                ) {
+                    imageCompressor.compress(
+                        request = request,
+                        originalSizeBytes = originalSizeBytes,
+                        isCancelled = { cancelledTaskIds.contains(request.taskId) || disposed.get() },
+                        onProgress = { progress ->
+                            dispatchToMain {
+                                onProgressChanged(request.taskId, progress)
+                            }
+                        },
+                    )
+                }
+
+                // Final atomic cancellation race guard immediately before delivering SUCCESS.
+                if (result.status == CompressionStatus.SUCCESS &&
+                    (cancelledTaskIds.remove(request.taskId) || disposed.get())
+                ) {
+                    result.outputTempPath?.let { path -> runCatching { File(path).delete() } }
+                    runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+                    deliverResult(
+                        callback,
+                        cancelledResult(
+                            taskId = request.taskId,
+                            originalSizeBytes = originalSizeBytes,
+                            durationMs = elapsedSince(startedAtMs),
+                            message = "Task cancelled prior to commit.",
+                        ),
+                    )
+                    return@launch
+                }
+
+                if (result.status == CompressionStatus.SUCCESS) {
+                    keepOutput = true
+                }
+                deliverResult(callback, result)
+            } catch (_: ThermalThrottledException) {
+                deliverResult(
+                    callback,
+                    CompressionResult(
+                        taskId = request.taskId,
+                        status = CompressionStatus.THERMAL_PAUSED,
+                        originalSizeBytes = originalSizeBytes,
+                        compressedSizeBytes = 0L,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.THERMAL_THROTTLED,
+                        outputTempPath = null,
+                        outputMimeType = null,
+                        errorMessage = "Paused image compression due to severe device thermal state.",
+                    ),
+                )
+            } catch (_: CancellationException) {
+                cancelledTaskIds.remove(request.taskId)
+                deliverResult(
+                    callback,
+                    cancelledResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        message = "Task cancelled.",
+                    ),
+                )
+            } catch (oom: OutOfMemoryError) {
+                deliverResult(
+                    callback,
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.UNKNOWN,
+                        errorMessage = oom.message ?: "Out of memory during image compression.",
+                    ),
+                )
+            } catch (t: Throwable) {
+                deliverResult(
+                    callback,
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.UNKNOWN,
+                        errorMessage = t.message ?: "Unexpected image compression error.",
+                    ),
+                )
+            } finally {
+                if (!keepOutput) {
+                    runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+                }
+                cancelledTaskIds.remove(request.taskId)
+            }
         }
     }
 
@@ -235,8 +325,55 @@ class MediaEngineBridge(
         return storageGuard.cleanupAllTempFiles()
     }
 
+    private fun deliverResult(
+        callback: (Result<CompressionResult>) -> Unit,
+        result: CompressionResult,
+    ) {
+        val handler = mainHandler
+        if (handler != null) {
+            handler.post {
+                callback(Result.success(result))
+            }
+        } else {
+            callback(Result.success(result))
+        }
+    }
+
+    private fun dispatchToMain(action: () -> Unit) {
+        if (disposed.get()) return
+        val handler = mainHandler
+        if (handler != null) {
+            handler.post {
+                if (!disposed.get()) {
+                    action()
+                }
+            }
+        } else {
+            action()
+        }
+    }
+
     private fun elapsedSince(startedAtMs: Long): Long {
         return (clockMillis() - startedAtMs).coerceAtLeast(0L)
+    }
+
+    private fun cancelledResult(
+        taskId: String,
+        originalSizeBytes: Long,
+        durationMs: Long,
+        message: String,
+    ): CompressionResult {
+        return CompressionResult(
+            taskId = taskId,
+            status = CompressionStatus.CANCELLED,
+            originalSizeBytes = originalSizeBytes,
+            compressedSizeBytes = 0L,
+            durationMs = durationMs,
+            errorCode = CompressionErrorCode.NONE,
+            outputTempPath = null,
+            outputMimeType = null,
+            errorMessage = message,
+        )
     }
 
     private fun failedResult(
@@ -266,6 +403,15 @@ class MediaEngineBridge(
             val progressApi = MediaEngineProgressApi(binaryMessenger)
             return { level ->
                 progressApi.onThermalLevelChanged(level) {}
+            }
+        }
+
+        private fun createProgressUpdateCallback(
+            binaryMessenger: BinaryMessenger,
+        ): (String, Double) -> Unit {
+            val progressApi = MediaEngineProgressApi(binaryMessenger)
+            return { taskId, progress ->
+                progressApi.onProgress(taskId, progress) {}
             }
         }
     }

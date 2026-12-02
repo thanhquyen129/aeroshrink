@@ -18,6 +18,13 @@
 		A10000030000000000000005 /* StorageGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000005 /* StorageGuardTests.swift */; };
 		A10000030000000000000006 /* ThermalMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000006 /* ThermalMonitorTests.swift */; };
 		A10000030000000000000007 /* MediaEngineBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000007 /* MediaEngineBridgeTests.swift */; };
+		A10000030000000000000008 /* ImageConcurrencyLimiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000008 /* ImageConcurrencyLimiter.swift */; };
+		A10000030000000000000009 /* LivePhotoExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000009 /* LivePhotoExtractor.swift */; };
+		A1000003000000000000000A /* PerceptualImageCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000A /* PerceptualImageCompressor.swift */; };
+		A1000003000000000000000B /* MetadataHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000B /* MetadataHandler.swift */; };
+		A1000003000000000000000C /* PerceptualImageCompressorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000C /* PerceptualImageCompressorTests.swift */; };
+		A1000003000000000000000D /* MetadataHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000D /* MetadataHandlerTests.swift */; };
+		A1000003000000000000000E /* MotionAndLivePhotoExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -69,6 +76,13 @@
 		A10000010000000000000005 /* StorageGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageGuardTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000006 /* ThermalMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalMonitorTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000007 /* MediaEngineBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaEngineBridgeTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000008 /* ImageConcurrencyLimiter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageConcurrencyLimiter.swift; sourceTree = "<group>"; };
+		A10000010000000000000009 /* LivePhotoExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePhotoExtractor.swift; sourceTree = "<group>"; };
+		A1000001000000000000000A /* PerceptualImageCompressor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerceptualImageCompressor.swift; sourceTree = "<group>"; };
+		A1000001000000000000000B /* MetadataHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataHandler.swift; sourceTree = "<group>"; };
+		A1000001000000000000000C /* PerceptualImageCompressorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerceptualImageCompressorTests.swift; sourceTree = "<group>"; };
+		A1000001000000000000000D /* MetadataHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataHandlerTests.swift; sourceTree = "<group>"; };
+		A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionAndLivePhotoExtractorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +103,9 @@
 				A10000010000000000000005 /* StorageGuardTests.swift */,
 				A10000010000000000000006 /* ThermalMonitorTests.swift */,
 				A10000010000000000000007 /* MediaEngineBridgeTests.swift */,
+				A1000001000000000000000C /* PerceptualImageCompressorTests.swift */,
+				A1000001000000000000000D /* MetadataHandlerTests.swift */,
+				A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -106,6 +123,8 @@
 			isa = PBXGroup;
 			children = (
 				A10000020000000000000003 /* Common */,
+				A10000020000000000000004 /* Image */,
+				A10000020000000000000005 /* Metadata */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -117,6 +136,24 @@
 				A10000010000000000000004 /* ThermalMonitor.swift */,
 			);
 			path = Common;
+			sourceTree = "<group>";
+		};
+		A10000020000000000000004 /* Image */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000008 /* ImageConcurrencyLimiter.swift */,
+				A10000010000000000000009 /* LivePhotoExtractor.swift */,
+				A1000001000000000000000A /* PerceptualImageCompressor.swift */,
+			);
+			path = Image;
+			sourceTree = "<group>";
+		};
+		A10000020000000000000005 /* Metadata */ = {
+			isa = PBXGroup;
+			children = (
+				A1000001000000000000000B /* MetadataHandler.swift */,
+			);
+			path = Metadata;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -309,6 +346,9 @@
 				A10000030000000000000005 /* StorageGuardTests.swift in Sources */,
 				A10000030000000000000006 /* ThermalMonitorTests.swift in Sources */,
 				A10000030000000000000007 /* MediaEngineBridgeTests.swift in Sources */,
+				A1000003000000000000000C /* PerceptualImageCompressorTests.swift in Sources */,
+				A1000003000000000000000D /* MetadataHandlerTests.swift in Sources */,
+				A1000003000000000000000E /* MotionAndLivePhotoExtractorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -322,6 +362,10 @@
 				A10000030000000000000002 /* MediaEngineBridge.swift in Sources */,
 				A10000030000000000000003 /* StorageGuard.swift in Sources */,
 				A10000030000000000000004 /* ThermalMonitor.swift in Sources */,
+				A10000030000000000000008 /* ImageConcurrencyLimiter.swift in Sources */,
+				A10000030000000000000009 /* LivePhotoExtractor.swift in Sources */,
+				A1000003000000000000000A /* PerceptualImageCompressor.swift in Sources */,
+				A1000003000000000000000B /* MetadataHandler.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

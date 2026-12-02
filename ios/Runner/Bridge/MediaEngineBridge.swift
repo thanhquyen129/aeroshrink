@@ -1,14 +1,23 @@
 import Flutter
 import Foundation
 
-/// Pigeon HostApi bridge connecting Flutter to native iOS `StorageGuard` and `ThermalMonitor`.
+/// Pigeon HostApi bridge connecting Flutter to native iOS `StorageGuard`, `ThermalMonitor`,
+/// and `PerceptualImageCompressor`.
 final class MediaEngineBridge: MediaEngineHostApi {
     private let storageGuard: StorageGuard
     private let thermalMonitor: ThermalMonitor
     private let onThermalLevelChanged: (DeviceThermalLevel) -> Void
-    private let dispatchThermalToMain: Bool
+    private let onProgressChanged: (String, Double) -> Void
+    private let imageCompressor: PerceptualImageCompressor
+    private let imageConcurrencyLimiter: ImageConcurrencyLimiter
+    private let dispatchToMain: Bool
     private let fileManager: FileManager
     private let clockProvider: () -> Date
+    private let workerQueue = DispatchQueue(
+        label: "com.tbapp.aeroshrink.image.worker",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
 
     private let stateLock = NSLock()
     private var cancelledTaskIds = Set<String>()
@@ -22,7 +31,10 @@ final class MediaEngineBridge: MediaEngineHostApi {
             onThermalLevelChanged: { level in
                 progressApi.onThermalLevelChanged(level: level) { _ in }
             },
-            dispatchThermalToMain: true
+            onProgressChanged: { taskId, progress in
+                progressApi.onProgress(taskId: taskId, progress: progress) { _ in }
+            },
+            dispatchToMain: true
         )
     }
 
@@ -30,14 +42,22 @@ final class MediaEngineBridge: MediaEngineHostApi {
         storageGuard: StorageGuard,
         thermalMonitor: ThermalMonitor,
         onThermalLevelChanged: @escaping (DeviceThermalLevel) -> Void,
-        dispatchThermalToMain: Bool = false,
+        onProgressChanged: @escaping (String, Double) -> Void = { _, _ in },
+        imageCompressor: PerceptualImageCompressor? = nil,
+        imageConcurrencyLimiter: ImageConcurrencyLimiter? = nil,
+        dispatchToMain: Bool = false,
         fileManager: FileManager = .default,
         clockProvider: @escaping () -> Date = { Date() }
     ) {
         self.storageGuard = storageGuard
         self.thermalMonitor = thermalMonitor
         self.onThermalLevelChanged = onThermalLevelChanged
-        self.dispatchThermalToMain = dispatchThermalToMain
+        self.onProgressChanged = onProgressChanged
+        self.imageCompressor = imageCompressor ?? PerceptualImageCompressor(storageGuard: storageGuard, clockProvider: clockProvider, fileManager: fileManager)
+        self.imageConcurrencyLimiter = imageConcurrencyLimiter ?? ImageConcurrencyLimiter(
+            thermalLevelProvider: { thermalMonitor.currentThermalLevel() }
+        )
+        self.dispatchToMain = dispatchToMain
         self.fileManager = fileManager
         self.clockProvider = clockProvider
     }
@@ -55,19 +75,12 @@ final class MediaEngineBridge: MediaEngineHostApi {
         _ = storageGuard.sweepOrphanedTempFiles()
         thermalMonitor.startListening { [weak self] level in
             guard let self = self else { return }
-            let deliver = { [weak self] in
-                guard let self = self else { return }
-                self.stateLock.lock()
-                let currentlyDisposed = self.isDisposed
-                self.stateLock.unlock()
-                if !currentlyDisposed {
-                    self.onThermalLevelChanged(level)
-                }
+            Task {
+                await self.imageConcurrencyLimiter.refreshThermalPolicy()
             }
-            if self.dispatchThermalToMain {
-                DispatchQueue.main.async(execute: deliver)
-            } else {
-                deliver()
+            self.deliverToMain { [weak self] in
+                guard let self = self, !self.isBridgeDisposed() else { return }
+                self.onThermalLevelChanged(level)
             }
         }
     }
@@ -89,143 +102,207 @@ final class MediaEngineBridge: MediaEngineHostApi {
         completion: @escaping (Result<CompressionResult, Error>) -> Void
     ) {
         let startedAt = clockProvider()
-        autoreleasepool {
-            defer {
-                _ = try? storageGuard.cleanupTaskFiles(taskId: request.taskId)
-            }
 
-            if consumeCancellation(taskId: request.taskId) {
-                completion(.success(
-                    CompressionResult(
-                        taskId: request.taskId,
-                        status: .cancelled,
-                        originalSizeBytes: 0,
-                        compressedSizeBytes: 0,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .none,
-                        outputTempPath: nil,
-                        outputMimeType: nil,
-                        errorMessage: "Task was cancelled before execution."
-                    )
-                ))
-                return
-            }
+        if consumeCancellation(taskId: request.taskId) {
+            _ = try? storageGuard.cleanupTaskFiles(taskId: request.taskId)
+            completion(.success(
+                cancelledResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: 0,
+                    durationMs: elapsedMs(since: startedAt),
+                    message: "Task was cancelled before execution."
+                )
+            ))
+            return
+        }
 
-            let trimmedPath = request.inputPath.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedPath.isEmpty else {
-                completion(.success(
-                    failedResult(
-                        taskId: request.taskId,
-                        originalSizeBytes: 0,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .corruptedInput,
-                        errorMessage: "Input file path is empty."
-                    )
-                ))
-                return
-            }
+        let trimmedPath = request.inputPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPath.isEmpty else {
+            completion(.success(
+                failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: 0,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: .corruptedInput,
+                    errorMessage: "Input file path is empty."
+                )
+            ))
+            return
+        }
 
-            var isDir: ObjCBool = false
-            guard fileManager.fileExists(atPath: trimmedPath, isDirectory: &isDir),
-                  !isDir.boolValue else {
-                completion(.success(
-                    failedResult(
-                        taskId: request.taskId,
-                        originalSizeBytes: 0,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .corruptedInput,
-                        errorMessage: "Input media file does not exist: \(trimmedPath)"
-                    )
-                ))
-                return
-            }
+        var isDir: ObjCBool = false
+        guard fileManager.fileExists(atPath: trimmedPath, isDirectory: &isDir),
+              !isDir.boolValue else {
+            completion(.success(
+                failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: 0,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: .corruptedInput,
+                    errorMessage: "Input media file does not exist: \(trimmedPath)"
+                )
+            ))
+            return
+        }
 
-            let originalSizeBytes: Int64
-            do {
-                let attrs = try fileManager.attributesOfItem(atPath: trimmedPath)
-                let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-                guard fileManager.isReadableFile(atPath: trimmedPath) else {
-                    completion(.success(
-                        failedResult(
-                            taskId: request.taskId,
-                            originalSizeBytes: 0,
-                            durationMs: elapsedMs(since: startedAt),
-                            errorCode: .permissionDenied,
-                            errorMessage: "Permission denied reading input media file."
-                        )
-                    ))
-                    return
-                }
-                originalSizeBytes = size
-            } catch let nsError as NSError {
-                let errorCode: CompressionErrorCode = nsError.code == NSFileReadNoPermissionError
-                    ? .permissionDenied
-                    : .corruptedInput
+        let originalSizeBytes: Int64
+        do {
+            let attrs = try fileManager.attributesOfItem(atPath: trimmedPath)
+            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+            guard fileManager.isReadableFile(atPath: trimmedPath) else {
                 completion(.success(
                     failedResult(
                         taskId: request.taskId,
                         originalSizeBytes: 0,
                         durationMs: elapsedMs(since: startedAt),
-                        errorCode: errorCode,
-                        errorMessage: nsError.localizedDescription
+                        errorCode: .permissionDenied,
+                        errorMessage: "Permission denied reading input media file."
                     )
                 ))
                 return
             }
+            originalSizeBytes = size
+        } catch let nsError as NSError {
+            let errorCode: CompressionErrorCode = nsError.code == NSFileReadNoPermissionError
+                ? .permissionDenied
+                : .corruptedInput
+            completion(.success(
+                failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: 0,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: errorCode,
+                    errorMessage: nsError.localizedDescription
+                )
+            ))
+            return
+        }
 
-            guard originalSizeBytes > 0 else {
-                completion(.success(
-                    failedResult(
-                        taskId: request.taskId,
-                        originalSizeBytes: 0,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .corruptedInput,
-                        errorMessage: "Input media file is empty (0 bytes)."
-                    )
-                ))
-                return
-            }
+        guard originalSizeBytes > 0 else {
+            completion(.success(
+                failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: 0,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: .corruptedInput,
+                    errorMessage: "Input media file is empty (0 bytes)."
+                )
+            ))
+            return
+        }
 
-            let preflight = storageGuard.checkPreflight(inputFileSizeBytes: originalSizeBytes)
-            guard preflight.hasEnoughSpace else {
-                completion(.success(
-                    failedResult(
-                        taskId: request.taskId,
-                        originalSizeBytes: originalSizeBytes,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .insufficientStorage,
-                        errorMessage: "Insufficient storage: need > \(preflight.requiredBytes) bytes, available \(preflight.availableBytes) bytes."
-                    )
-                ))
-                return
-            }
+        let preflight = storageGuard.checkPreflight(inputFileSizeBytes: originalSizeBytes)
+        guard preflight.hasEnoughSpace else {
+            completion(.success(
+                failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: originalSizeBytes,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: .insufficientStorage,
+                    errorMessage: "Insufficient storage: need > \(preflight.requiredBytes) bytes, available \(preflight.availableBytes) bytes."
+                )
+            ))
+            return
+        }
 
-            if consumeCancellation(taskId: request.taskId) {
-                completion(.success(
-                    CompressionResult(
-                        taskId: request.taskId,
-                        status: .cancelled,
-                        originalSizeBytes: originalSizeBytes,
-                        compressedSizeBytes: 0,
-                        durationMs: elapsedMs(since: startedAt),
-                        errorCode: .none,
-                        outputTempPath: nil,
-                        outputMimeType: nil,
-                        errorMessage: "Task cancelled."
-                    )
-                ))
-                return
-            }
-
+        if request.mediaType == .video {
+            _ = try? storageGuard.cleanupTaskFiles(taskId: request.taskId)
             completion(.success(
                 failedResult(
                     taskId: request.taskId,
                     originalSizeBytes: originalSizeBytes,
                     durationMs: elapsedMs(since: startedAt),
                     errorCode: .unsupportedCodec,
-                    errorMessage: "Hardware \(request.mediaType) compression engine will be enabled in Prompts 01 & 02."
+                    errorMessage: "Hardware video engine will be enabled in Prompt 02."
                 )
             ))
+            return
+        }
+
+        Task { [weak self] in
+            guard let self = self else { return }
+            var keepOutput = false
+            defer {
+                if !keepOutput {
+                    _ = try? self.storageGuard.cleanupTaskFiles(taskId: request.taskId)
+                }
+                _ = self.consumeCancellation(taskId: request.taskId)
+            }
+
+            do {
+                let result: CompressionResult = try await self.imageConcurrencyLimiter.withPermit(
+                    isCancelled: { self.isTaskCancelled(request.taskId) || self.isBridgeDisposed() }
+                ) {
+                    await withCheckedContinuation { continuation in
+                        self.workerQueue.async {
+                            let res = self.imageCompressor.compress(
+                                request: request,
+                                originalSizeBytes: originalSizeBytes,
+                                isCancelled: { self.isTaskCancelled(request.taskId) || self.isBridgeDisposed() },
+                                onProgress: { progress in
+                                    self.deliverToMain {
+                                        if !self.isBridgeDisposed() {
+                                            self.onProgressChanged(request.taskId, progress)
+                                        }
+                                    }
+                                }
+                            )
+                            continuation.resume(returning: res)
+                        }
+                    }
+                }
+
+                // Final atomic cancellation race guard immediately before returning .success
+                if result.status == .success && (self.consumeCancellation(taskId: request.taskId) || self.isBridgeDisposed()) {
+                    if let path = result.outputTempPath {
+                        try? self.fileManager.removeItem(atPath: path)
+                    }
+                    _ = try? self.storageGuard.cleanupTaskFiles(taskId: request.taskId)
+                    let cancelled = self.cancelledResult(
+                        taskId: request.taskId,
+                        originalSizeBytes: originalSizeBytes,
+                        durationMs: self.elapsedMs(since: startedAt),
+                        message: "Task cancelled prior to commit."
+                    )
+                    self.deliverToMain { completion(.success(cancelled)) }
+                    return
+                }
+
+                if result.status == .success {
+                    keepOutput = true
+                }
+                self.deliverToMain { completion(.success(result)) }
+            } catch ImageConcurrencyError.thermalThrottled(let msg) {
+                let paused = CompressionResult(
+                    taskId: request.taskId,
+                    status: .thermalPaused,
+                    originalSizeBytes: originalSizeBytes,
+                    compressedSizeBytes: 0,
+                    durationMs: self.elapsedMs(since: startedAt),
+                    errorCode: .thermalThrottled,
+                    outputTempPath: nil,
+                    outputMimeType: nil,
+                    errorMessage: msg
+                )
+                self.deliverToMain { completion(.success(paused)) }
+            } catch ImageConcurrencyError.cancelled {
+                let cancelled = self.cancelledResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: originalSizeBytes,
+                    durationMs: self.elapsedMs(since: startedAt),
+                    message: "Task cancelled."
+                )
+                self.deliverToMain { completion(.success(cancelled)) }
+            } catch {
+                let failed = self.failedResult(
+                    taskId: request.taskId,
+                    originalSizeBytes: originalSizeBytes,
+                    durationMs: self.elapsedMs(since: startedAt),
+                    errorCode: .unknown,
+                    errorMessage: error.localizedDescription
+                )
+                self.deliverToMain { completion(.success(failed)) }
+            }
         }
     }
 
@@ -249,6 +326,20 @@ final class MediaEngineBridge: MediaEngineHostApi {
         return storageGuard.cleanupAllTempFiles()
     }
 
+    private func isBridgeDisposed() -> Bool {
+        stateLock.lock()
+        let val = isDisposed
+        stateLock.unlock()
+        return val
+    }
+
+    private func isTaskCancelled(_ taskId: String) -> Bool {
+        stateLock.lock()
+        let val = cancelledTaskIds.contains(taskId)
+        stateLock.unlock()
+        return val
+    }
+
     private func consumeCancellation(taskId: String) -> Bool {
         stateLock.lock()
         let wasCancelled = cancelledTaskIds.remove(taskId) != nil
@@ -256,8 +347,35 @@ final class MediaEngineBridge: MediaEngineHostApi {
         return wasCancelled
     }
 
+    private func deliverToMain(_ block: @escaping () -> Void) {
+        if dispatchToMain {
+            DispatchQueue.main.async(execute: block)
+        } else {
+            block()
+        }
+    }
+
     private func elapsedMs(since startDate: Date) -> Int64 {
         return max(0, Int64(clockProvider().timeIntervalSince(startDate) * 1000))
+    }
+
+    private func cancelledResult(
+        taskId: String,
+        originalSizeBytes: Int64,
+        durationMs: Int64,
+        message: String
+    ) -> CompressionResult {
+        return CompressionResult(
+            taskId: taskId,
+            status: .cancelled,
+            originalSizeBytes: originalSizeBytes,
+            compressedSizeBytes: 0,
+            durationMs: durationMs,
+            errorCode: .none,
+            outputTempPath: nil,
+            outputMimeType: nil,
+            errorMessage: message
+        )
     }
 
     private func failedResult(
