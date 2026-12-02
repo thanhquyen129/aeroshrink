@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aeroshrink/app/aeroshrink_app.dart';
 import 'package:aeroshrink/core/contracts/media_engine_gateway.dart';
 import 'package:aeroshrink/core/generated/media_engine_api.g.dart';
@@ -7,6 +9,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'engine_debug_controller_test.dart';
+
+Future<void> _scrollToWidget(
+  WidgetTester tester,
+  Finder scrollable,
+  Finder target,
+) async {
+  await tester.scrollUntilVisible(target, 150, scrollable: scrollable);
+  await Scrollable.ensureVisible(
+    tester.element(target),
+    alignment: 0.5,
+  );
+  await tester.pump();
+}
 
 void main() {
   testWidgets('EngineDebugScreen renders panels, supports manual path, cleanup, and dark theme', (tester) async {
@@ -20,7 +35,7 @@ void main() {
         compressedSizeBytes: 0,
         durationMs: 12,
         errorCode: CompressionErrorCode.unsupportedCodec,
-        errorMessage: 'Phase 1 stub active',
+        errorMessage: 'Video encode rejected for harness fixture',
       );
     final picker = FakeDebugFilePicker();
     final controller = EngineDebugController(
@@ -56,34 +71,146 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
-    await tester.scrollUntilVisible(
+    await _scrollToWidget(
+      tester,
+      listScrollable,
       find.byKey(const Key('manual_path_field')),
-      200,
-      scrollable: listScrollable,
     );
     await tester.enterText(
       find.byKey(const Key('manual_path_field')),
       '/data/local/tmp/sample.mp4',
     );
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('apply_manual_path_button')),
+    );
     await tester.tap(find.byKey(const Key('apply_manual_path_button')));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
+    await _scrollToWidget(
+      tester,
+      listScrollable,
       find.byKey(const Key('run_compression_button')),
-      200,
-      scrollable: listScrollable,
     );
     await tester.tap(find.byKey(const Key('run_compression_button')));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
+    await _scrollToWidget(
+      tester,
+      listScrollable,
       find.byKey(const Key('compression_result_card')),
-      200,
-      scrollable: listScrollable,
     );
     expect(find.byKey(const Key('compression_result_card')), findsOneWidget);
     expect(find.text('unsupportedCodec'), findsOneWidget);
-    expect(find.text(EngineDebugStrings.notApplicable), findsOneWidget);
+    expect(find.text(EngineDebugStrings.notApplicable), findsWidgets);
+
+    controller.dispose();
+    gateway.dispose();
+  });
+
+  testWidgets('EngineDebugScreen displays live video progress, cancel, WhatsApp 16MB chip, and busy probe', (tester) async {
+    final completer = Completer<CompressionResult>();
+    final gateway = FakeMediaEngineGateway()
+      ..pendingCompressCompleter = completer
+      ..overlappingVideoProbeResultToReturn = CompressionResult(
+        taskId: 'dbg_busy_ui',
+        status: CompressionStatus.failed,
+        originalSizeBytes: 40 * 1024 * 1024,
+        compressedSizeBytes: 0,
+        durationMs: 1,
+        errorCode: CompressionErrorCode.hardwareEncoderBusy,
+        errorMessage: 'Hardware encoder busy',
+      );
+    final picker = FakeDebugFilePicker();
+    final controller = EngineDebugController(
+      gateway: gateway,
+      filePicker: picker,
+      fileInspector: (path) async => PickedMediaInfo(
+        path: path,
+        name: 'clip_4k60.mp4',
+        sizeBytes: 40 * 1024 * 1024,
+      ),
+    );
+    await controller.initialize();
+    await controller.applyManualFilePath('/data/local/tmp/clip_4k60.mp4');
+
+    await tester.pumpWidget(AeroShrinkApp(debugController: controller));
+    await tester.pumpAndSettle();
+
+    final listScrollable = find
+        .descendant(
+          of: find.byKey(const Key('engine_debug_list')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('preset_chip_whatsapp_16mb')),
+    );
+    await tester.tap(find.byKey(const Key('preset_chip_whatsapp_16mb')));
+    await tester.pumpAndSettle();
+    expect(controller.preset, CompressionPreset.targetSize);
+    expect(controller.targetSizeBytes, 16 * 1024 * 1024);
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('run_compression_button')),
+    );
+    await tester.tap(find.byKey(const Key('run_compression_button')));
+    await tester.pump();
+
+    final activeTaskId = controller.activeTaskId!;
+    gateway.progressController.add((taskId: activeTaskId, progress: 0.45));
+    await tester.pump();
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('live_progress_indicator')),
+    );
+    expect(find.byKey(const Key('live_progress_indicator')), findsOneWidget);
+    expect(find.textContaining('45.0%'), findsOneWidget);
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('probe_busy_button')),
+    );
+    await tester.tap(find.byKey(const Key('probe_busy_button')));
+    await tester.pump();
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('concurrency_probe_card')),
+    );
+    expect(find.text('hardwareEncoderBusy'), findsOneWidget);
+
+    completer.complete(
+      CompressionResult(
+        taskId: activeTaskId,
+        status: CompressionStatus.success,
+        originalSizeBytes: 40 * 1024 * 1024,
+        compressedSizeBytes: 15 * 1024 * 1024,
+        durationMs: 2500,
+        errorCode: CompressionErrorCode.none,
+        outputTempPath: '/cache/aeroshrink_work/out.mp4',
+        outputMimeType: 'video/mp4',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _scrollToWidget(
+      tester,
+      listScrollable,
+      find.byKey(const Key('compression_result_card')),
+    );
+    expect(find.text('2.67x'), findsOneWidget);
+    expect(find.text('16.00 MB/s'), findsOneWidget);
 
     controller.dispose();
     gateway.dispose();

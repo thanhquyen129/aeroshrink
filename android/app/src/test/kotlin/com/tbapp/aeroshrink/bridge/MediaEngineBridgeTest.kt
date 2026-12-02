@@ -1,5 +1,7 @@
 package com.tbapp.aeroshrink.bridge
 
+import android.os.Build
+import androidx.media3.common.MimeTypes
 import com.tbapp.aeroshrink.engine.common.DiskSpaceProvider
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.common.ThermalMonitor
@@ -9,6 +11,18 @@ import com.tbapp.aeroshrink.engine.image.EncodedImageFormat
 import com.tbapp.aeroshrink.engine.image.ImageFrameEncoder
 import com.tbapp.aeroshrink.engine.image.ImageSourceProbe
 import com.tbapp.aeroshrink.engine.image.PerceptualImageCompressor
+import com.tbapp.aeroshrink.engine.video.BackendTranscodeOutcome
+import com.tbapp.aeroshrink.engine.video.CodecDescriptor
+import com.tbapp.aeroshrink.engine.video.CodecInfoSource
+import com.tbapp.aeroshrink.engine.video.CodecMimeCapability
+import com.tbapp.aeroshrink.engine.video.HardwareCodecCapabilityDetector
+import com.tbapp.aeroshrink.engine.video.HardwareVideoCompressor
+import com.tbapp.aeroshrink.engine.video.OutputVideoInspection
+import com.tbapp.aeroshrink.engine.video.VideoConcurrencyGate
+import com.tbapp.aeroshrink.engine.video.VideoProbeProvider
+import com.tbapp.aeroshrink.engine.video.VideoSourceProbe
+import com.tbapp.aeroshrink.engine.video.VideoTranscodeBackend
+import com.tbapp.aeroshrink.engine.video.VideoTranscodeJobSpec
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +35,9 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 class MediaEngineBridgeTest {
 
@@ -28,19 +45,13 @@ class MediaEngineBridgeTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun compressMedia_validatesMissingEmptyPreflightAndVideoUnsupportedInExactOrder() {
+    fun compressMedia_validatesMissingEmptyPreflightAndVideoProbeFailureInExactOrder() {
         var availableBytes = 10_000L
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { availableBytes },
         )
-        val thermal = ThermalMonitor(
-            object : ThermalStatusSource {
-                override val sdkInt: Int = 34
-                override fun getCurrentThermalStatus(): Int = ThermalMonitor.STATUS_NONE
-                override fun registerListener(onStatusChanged: (Int) -> Unit): AutoCloseable? = null
-            },
-        )
+        val thermal = nominalThermal()
         val bridge = MediaEngineBridge(
             storageGuard = guard,
             thermalMonitor = thermal,
@@ -81,17 +92,176 @@ class MediaEngineBridgeTest {
         assertEquals(CompressionErrorCode.INSUFFICIENT_STORAGE, lowSpaceRes.errorCode)
         assertEquals(1000L, lowSpaceRes.originalSizeBytes)
 
-        // 4. Video file + sufficient storage -> UNSUPPORTED_CODEC until Prompt 02
+        // 4. Video file + sufficient storage + unreadable container -> CORRUPTED_INPUT (real probe path)
         availableBytes = 1501L
-        val videoStubRes = invokeCompress(
+        val videoProbeRes = invokeCompress(
             bridge,
             request(taskId = "t_vid", inputPath = realFile.absolutePath, mediaType = MediaType.VIDEO),
         )
-        assertEquals(CompressionStatus.FAILED, videoStubRes.status)
-        assertEquals(CompressionErrorCode.UNSUPPORTED_CODEC, videoStubRes.errorCode)
-        assertEquals(1000L, videoStubRes.originalSizeBytes)
+        assertEquals(CompressionStatus.FAILED, videoProbeRes.status)
+        assertEquals(CompressionErrorCode.CORRUPTED_INPUT, videoProbeRes.errorCode)
+        assertEquals(1000L, videoProbeRes.originalSizeBytes)
         assertEquals(0, guard.workDirectory.listFiles()?.size ?: 0)
         bridge.dispose()
+    }
+
+    @Test
+    fun videoPath_busyReject_disposeReleasesBackend_andCancelAbortsActiveEncode() {
+        val guard = StorageGuard(
+            workParentDir = tempFolder.newFolder("bridge_video_work"),
+            diskSpaceProvider = DiskSpaceProvider { 500_000_000L },
+        )
+        val thermal = nominalThermal()
+        val gate = VideoConcurrencyGate(thermal)
+
+        val cancelHookInvoked = AtomicBoolean(false)
+        val backendDisposed = AtomicBoolean(false)
+        val encodeStarted = CountDownLatch(1)
+        val releaseEncode = CountDownLatch(1)
+        val activeCancelHook = AtomicReference<(() -> Unit)?>(null)
+        val transcodeCalls = AtomicInteger(0)
+
+        val backend = object : VideoTranscodeBackend {
+            override suspend fun transcode(
+                spec: VideoTranscodeJobSpec,
+                onProgress: (Double) -> Unit,
+                registerCancelHook: (() -> Unit) -> Unit,
+            ): BackendTranscodeOutcome {
+                transcodeCalls.incrementAndGet()
+                val hook = {
+                    cancelHookInvoked.set(true)
+                    releaseEncode.countDown()
+                }
+                activeCancelHook.set(hook)
+                registerCancelHook(hook)
+                encodeStarted.countDown()
+                assertTrue(
+                    "Timed out waiting for cancel/dispose signal",
+                    releaseEncode.await(5, TimeUnit.SECONDS),
+                )
+                return if (cancelHookInvoked.get()) {
+                    BackendTranscodeOutcome.Cancelled
+                } else {
+                    spec.outputFile.writeBytes(ByteArray(2_000))
+                    BackendTranscodeOutcome.Completed
+                }
+            }
+
+            override fun dispose() {
+                backendDisposed.set(true)
+                activeCancelHook.get()?.invoke()
+            }
+        }
+
+        val videoCompressor = HardwareVideoCompressor(
+            storageGuard = guard,
+            thermalMonitor = thermal,
+            transcodeBackend = backend,
+            codecDetector = HardwareCodecCapabilityDetector(
+                object : CodecInfoSource {
+                    override val sdkInt: Int = Build.VERSION_CODES.Q
+                    override fun listCodecs(): List<CodecDescriptor> = listOf(
+                        CodecDescriptor(
+                            name = "c2.qti.hevc.encoder",
+                            isEncoder = true,
+                            isHardwareAccelerated = true,
+                            isSoftwareOnly = false,
+                            mimeCapabilities = listOf(
+                                CodecMimeCapability(
+                                    mimeType = MimeTypes.VIDEO_H265,
+                                    sizeSupportChecker = { w, h -> w > 0 && h > 0 },
+                                ),
+                            ),
+                        ),
+                        CodecDescriptor(
+                            name = "c2.qti.avc.encoder",
+                            isEncoder = true,
+                            isHardwareAccelerated = true,
+                            isSoftwareOnly = false,
+                            mimeCapabilities = listOf(
+                                CodecMimeCapability(
+                                    mimeType = MimeTypes.VIDEO_H264,
+                                    sizeSupportChecker = { w, h -> w > 0 && h > 0 },
+                                ),
+                            ),
+                        ),
+                    )
+                },
+            ),
+            probeProvider = VideoProbeProvider { _, _ ->
+                VideoSourceProbe(
+                    durationMs = 5_000L,
+                    rawWidth = 1280,
+                    rawHeight = 720,
+                    rotationDegrees = 0,
+                    sourceFps = 30.0,
+                    sourceVideoBitrateBps = 4_000_000L,
+                    hasAudio = true,
+                )
+            },
+            outputValidator = { file ->
+                if (!file.exists() || file.length() <= 0L) {
+                    null
+                } else {
+                    OutputVideoInspection(
+                        hasVideo = true,
+                        hasAudio = false,
+                        width = 1280,
+                        height = 720,
+                        durationMs = 5_000L,
+                    )
+                }
+            },
+        )
+
+        val bridge = MediaEngineBridge(
+            storageGuard = guard,
+            thermalMonitor = thermal,
+            onThermalLevelChanged = {},
+            videoCompressor = videoCompressor,
+            videoConcurrencyGate = gate,
+            backgroundDispatcher = Dispatchers.Default,
+        )
+
+        val videoFile = File(tempFolder.root, "clip.mp4").apply { writeBytes(ByteArray(8_000)) }
+
+        // 1. Busy reject while gate is held by another task
+        assertTrue(gate.tryAcquire("holder"))
+        val busyRes = invokeCompress(
+            bridge,
+            request(
+                taskId = "busy_vid",
+                inputPath = videoFile.absolutePath,
+                mediaType = MediaType.VIDEO,
+            ),
+        )
+        assertEquals(CompressionStatus.FAILED, busyRes.status)
+        assertEquals(CompressionErrorCode.HARDWARE_ENCODER_BUSY, busyRes.errorCode)
+        assertEquals(0, transcodeCalls.get())
+        assertTrue(gate.release("holder"))
+
+        // 2. Cancel aborts an in-flight encode through HardwareVideoCompressor.cancel
+        val cancelLatch = CountDownLatch(1)
+        val cancelResult = AtomicReference<CompressionResult?>(null)
+        bridge.compressMedia(
+            request(
+                taskId = "cancel_vid",
+                inputPath = videoFile.absolutePath,
+                mediaType = MediaType.VIDEO,
+            ),
+        ) { result ->
+            cancelResult.set(result.getOrThrow())
+            cancelLatch.countDown()
+        }
+        assertTrue(encodeStarted.await(5, TimeUnit.SECONDS))
+        bridge.cancelTask("cancel_vid")
+        assertTrue(cancelLatch.await(5, TimeUnit.SECONDS))
+        assertEquals(CompressionStatus.CANCELLED, cancelResult.get()!!.status)
+        assertTrue(cancelHookInvoked.get())
+
+        // 3. Dispose releases Media3/control backend (HandlerThread.quitSafely chain in production)
+        bridge.dispose()
+        assertTrue(backendDisposed.get())
     }
 
     @Test
@@ -100,13 +270,7 @@ class MediaEngineBridgeTest {
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 1_000_000L },
         )
-        val thermal = ThermalMonitor(
-            object : ThermalStatusSource {
-                override val sdkInt: Int = 34
-                override fun getCurrentThermalStatus(): Int = ThermalMonitor.STATUS_NONE
-                override fun registerListener(onStatusChanged: (Int) -> Unit): AutoCloseable? = null
-            },
-        )
+        val thermal = nominalThermal()
         lateinit var bridge: MediaEngineBridge
         val racingEncoder = object : ImageFrameEncoder {
             override fun probeSource(sourceFile: File) =
@@ -192,6 +356,16 @@ class MediaEngineBridgeTest {
 
         bridge.dispose()
         assertTrue(listenerClosed)
+    }
+
+    private fun nominalThermal(): ThermalMonitor {
+        return ThermalMonitor(
+            object : ThermalStatusSource {
+                override val sdkInt: Int = 34
+                override fun getCurrentThermalStatus(): Int = ThermalMonitor.STATUS_NONE
+                override fun registerListener(onStatusChanged: (Int) -> Unit): AutoCloseable? = null
+            },
+        )
     }
 
     private fun invokeCompress(bridge: MediaEngineBridge, req: CompressionRequest): CompressionResult {

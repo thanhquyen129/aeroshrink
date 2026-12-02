@@ -71,11 +71,19 @@ class _EngineDebugScreenState extends State<EngineDebugScreen> {
                   targetSizeController: _targetSizeController,
                   maxDimensionController: _maxDimensionController,
                 ),
+                if (ctrl.concurrencyProbeResult != null) ...[
+                  const SizedBox(height: 12),
+                  _ConcurrencyProbeCard(result: ctrl.concurrencyProbeResult!),
+                ],
                 if (ctrl.lastResult != null) ...[
                   const SizedBox(height: 12),
                   _ResultCard(
                     result: ctrl.lastResult!,
                     savedPercent: ctrl.savedPercent,
+                    compressionRatio: ctrl.compressionRatio,
+                    throughputMbPerSec: ctrl.throughputMbPerSec,
+                    progressEvents: ctrl.lastProgressUpdateCount,
+                    targetAccuracySummary: ctrl.targetAccuracySummary,
                   ),
                 ],
               ],
@@ -429,6 +437,7 @@ class _RunnerCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: TextField(
+                    key: const Key('target_size_field'),
                     controller: targetSizeController,
                     keyboardType: TextInputType.number,
                     onChanged: controller.setTargetSizeBytesFromText,
@@ -454,6 +463,34 @@ class _RunnerCard extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ActionChip(
+                  key: const Key('preset_chip_whatsapp_16mb'),
+                  label: const Text(EngineDebugStrings.presetChipWhatsApp16Mb),
+                  onPressed: controller.isRunning
+                      ? null
+                      : () => _applyQuickTarget(16 * 1024 * 1024),
+                ),
+                ActionChip(
+                  key: const Key('preset_chip_gmail_25mb'),
+                  label: const Text(EngineDebugStrings.presetChipGmail25Mb),
+                  onPressed: controller.isRunning
+                      ? null
+                      : () => _applyQuickTarget(25 * 1024 * 1024),
+                ),
+                ActionChip(
+                  key: const Key('preset_chip_id_100kb'),
+                  label: const Text(EngineDebugStrings.presetChipId100Kb),
+                  onPressed: controller.isRunning
+                      ? null
+                      : () => _applyQuickTarget(100 * 1024),
+                ),
+              ],
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(EngineDebugStrings.stripPrivacyLabel),
@@ -470,7 +507,23 @@ class _RunnerCard extends StatelessWidget {
                   controller.isRunning ? null : controller.setMuteAudio,
             ),
             if (controller.isRunning) ...[
-              LinearProgressIndicator(value: controller.progress),
+              LinearProgressIndicator(
+                key: const Key('live_progress_indicator'),
+                value: controller.progress,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${EngineDebugStrings.liveProgressPrefix}: '
+                '${(controller.progress * 100).toStringAsFixed(1)}% '
+                '(${controller.progressUpdateCount} ${EngineDebugStrings.liveEventsSuffix})',
+                key: const Key('live_progress_label'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (controller.activeTaskId != null)
+                Text(
+                  '${EngineDebugStrings.liveTaskPrefix}: ${controller.activeTaskId}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               const SizedBox(height: 10),
             ],
             Row(
@@ -495,6 +548,21 @@ class _RunnerCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (controller.isRunning &&
+                controller.mediaType == MediaType.video) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('probe_busy_button'),
+                  onPressed: controller.isProbingConcurrency
+                      ? null
+                      : controller.probeOverlappingVideoCall,
+                  icon: const Icon(Icons.lock_clock_outlined, size: 18),
+                  label: const Text(EngineDebugStrings.probeBusyButton),
+                ),
+              ),
+            ],
             if (controller.runError != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -507,22 +575,85 @@ class _RunnerCard extends StatelessWidget {
       ),
     );
   }
+
+  void _applyQuickTarget(int bytes) {
+    targetSizeController.text = bytes.toString();
+    controller.applyTargetSizePreset(bytes);
+  }
+}
+
+class _ConcurrencyProbeCard extends StatelessWidget {
+  const _ConcurrencyProbeCard({required this.result});
+
+  final CompressionResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      key: const Key('concurrency_probe_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              EngineDebugStrings.concurrencyProbeSectionTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            _MetricRow(
+              label: EngineDebugStrings.resultTaskId,
+              value: result.taskId,
+            ),
+            _MetricRow(
+              label: EngineDebugStrings.resultStatus,
+              value: result.status.name,
+            ),
+            _MetricRow(
+              label: EngineDebugStrings.resultErrorCode,
+              value: result.errorCode.name,
+            ),
+            if (result.errorMessage != null)
+              _MetricRow(
+                label: EngineDebugStrings.resultErrorMessage,
+                value: result.errorMessage!,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ResultCard extends StatelessWidget {
   const _ResultCard({
     required this.result,
     required this.savedPercent,
+    required this.compressionRatio,
+    required this.throughputMbPerSec,
+    required this.progressEvents,
+    required this.targetAccuracySummary,
   });
 
   final CompressionResult result;
   final double? savedPercent;
+  final double? compressionRatio;
+  final double? throughputMbPerSec;
+  final int progressEvents;
+  final String? targetAccuracySummary;
 
   @override
   Widget build(BuildContext context) {
     final savedText = savedPercent == null
         ? EngineDebugStrings.notApplicable
         : '${savedPercent!.toStringAsFixed(1)}%';
+    final ratioText = compressionRatio == null
+        ? EngineDebugStrings.notApplicable
+        : '${compressionRatio!.toStringAsFixed(2)}x';
+    final throughputText = throughputMbPerSec == null
+        ? EngineDebugStrings.notApplicable
+        : '${throughputMbPerSec!.toStringAsFixed(2)} MB/s';
+    final durationText = _formatDurationMs(result.durationMs);
     return Card(
       key: const Key('compression_result_card'),
       child: Padding(
@@ -535,6 +666,10 @@ class _ResultCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
+            _MetricRow(
+              label: EngineDebugStrings.resultTaskId,
+              value: result.taskId,
+            ),
             _MetricRow(
               label: EngineDebugStrings.resultStatus,
               value: result.status.name,
@@ -556,9 +691,26 @@ class _ResultCard extends StatelessWidget {
               value: savedText,
             ),
             _MetricRow(
-              label: EngineDebugStrings.resultDurationMs,
-              value: '${result.durationMs} ms',
+              label: EngineDebugStrings.resultCompressionRatio,
+              value: ratioText,
             ),
+            _MetricRow(
+              label: EngineDebugStrings.resultDurationMs,
+              value: durationText,
+            ),
+            _MetricRow(
+              label: EngineDebugStrings.resultThroughput,
+              value: throughputText,
+            ),
+            _MetricRow(
+              label: EngineDebugStrings.resultProgressEvents,
+              value: '$progressEvents',
+            ),
+            if (targetAccuracySummary != null)
+              _MetricRow(
+                label: EngineDebugStrings.resultTargetAccuracy,
+                value: targetAccuracySummary!,
+              ),
             if (result.outputTempPath != null)
               _MetricRow(
                 label: EngineDebugStrings.resultOutputPath,
@@ -630,4 +782,12 @@ String _formatBytes(int bytes) {
   }
   final gb = mb / 1024;
   return '${gb.toStringAsFixed(2)} GB ($bytes B)';
+}
+
+String _formatDurationMs(int durationMs) {
+  if (durationMs < 1000) {
+    return '$durationMs ms';
+  }
+  final seconds = durationMs / 1000.0;
+  return '${seconds.toStringAsFixed(2)} s ($durationMs ms)';
 }

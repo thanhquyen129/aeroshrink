@@ -2,14 +2,16 @@ import Flutter
 import Foundation
 
 /// Pigeon HostApi bridge connecting Flutter to native iOS `StorageGuard`, `ThermalMonitor`,
-/// and `PerceptualImageCompressor`.
-final class MediaEngineBridge: MediaEngineHostApi {
+/// `PerceptualImageCompressor`, and `HardwareVideoCompressor`.
+final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
     private let storageGuard: StorageGuard
     private let thermalMonitor: ThermalMonitor
     private let onThermalLevelChanged: (DeviceThermalLevel) -> Void
     private let onProgressChanged: (String, Double) -> Void
     private let imageCompressor: PerceptualImageCompressor
     private let imageConcurrencyLimiter: ImageConcurrencyLimiter
+    private let videoCompressor: HardwareVideoCompressor
+    private let videoConcurrencyGate: VideoConcurrencyGate
     private let dispatchToMain: Bool
     private let fileManager: FileManager
     private let clockProvider: () -> Date
@@ -45,6 +47,8 @@ final class MediaEngineBridge: MediaEngineHostApi {
         onProgressChanged: @escaping (String, Double) -> Void = { _, _ in },
         imageCompressor: PerceptualImageCompressor? = nil,
         imageConcurrencyLimiter: ImageConcurrencyLimiter? = nil,
+        videoCompressor: HardwareVideoCompressor? = nil,
+        videoConcurrencyGate: VideoConcurrencyGate? = nil,
         dispatchToMain: Bool = false,
         fileManager: FileManager = .default,
         clockProvider: @escaping () -> Date = { Date() }
@@ -53,9 +57,22 @@ final class MediaEngineBridge: MediaEngineHostApi {
         self.thermalMonitor = thermalMonitor
         self.onThermalLevelChanged = onThermalLevelChanged
         self.onProgressChanged = onProgressChanged
-        self.imageCompressor = imageCompressor ?? PerceptualImageCompressor(storageGuard: storageGuard, clockProvider: clockProvider, fileManager: fileManager)
+        self.imageCompressor = imageCompressor ?? PerceptualImageCompressor(
+            storageGuard: storageGuard,
+            clockProvider: clockProvider,
+            fileManager: fileManager
+        )
         self.imageConcurrencyLimiter = imageConcurrencyLimiter ?? ImageConcurrencyLimiter(
             thermalLevelProvider: { thermalMonitor.currentThermalLevel() }
+        )
+        self.videoConcurrencyGate = videoConcurrencyGate ?? VideoConcurrencyGate(
+            thermalLevelProvider: { thermalMonitor.currentThermalLevel() }
+        )
+        self.videoCompressor = videoCompressor ?? HardwareVideoCompressor(
+            storageGuard: storageGuard,
+            thermalLevelProvider: { thermalMonitor.currentThermalLevel() },
+            clockProvider: clockProvider,
+            fileManager: fileManager
         )
         self.dispatchToMain = dispatchToMain
         self.fileManager = fileManager
@@ -93,6 +110,8 @@ final class MediaEngineBridge: MediaEngineHostApi {
         stateLock.unlock()
 
         if shouldDispose {
+            videoCompressor.cancelAll()
+            videoConcurrencyGate.reset()
             thermalMonitor.stopListening()
         }
     }
@@ -206,16 +225,89 @@ final class MediaEngineBridge: MediaEngineHostApi {
         }
 
         if request.mediaType == .video {
-            _ = try? storageGuard.cleanupTaskFiles(taskId: request.taskId)
-            completion(.success(
-                failedResult(
-                    taskId: request.taskId,
+            let gate = self.videoConcurrencyGate
+            guard gate.tryAcquire(taskId: request.taskId) else {
+                _ = try? storageGuard.cleanupTaskFiles(taskId: request.taskId)
+                completion(.success(
+                    failedResult(
+                        taskId: request.taskId,
+                        originalSizeBytes: originalSizeBytes,
+                        durationMs: elapsedMs(since: startedAt),
+                        errorCode: .hardwareEncoderBusy,
+                        errorMessage: "Hardware video encoder is currently busy with another task."
+                    )
+                ))
+                return
+            }
+
+            Task { [weak self] in
+                var keepOutput = false
+                defer {
+                    gate.release(taskId: request.taskId)
+                    if let self = self {
+                        if !keepOutput {
+                            _ = try? self.storageGuard.cleanupTaskFiles(taskId: request.taskId)
+                        }
+                        _ = self.consumeCancellation(taskId: request.taskId)
+                    }
+                }
+
+                guard let self = self else { return }
+
+                let currentThermal = self.thermalMonitor.currentThermalLevel()
+                if currentThermal == .serious || currentThermal == .critical {
+                    let paused = CompressionResult(
+                        taskId: request.taskId,
+                        status: .thermalPaused,
+                        originalSizeBytes: originalSizeBytes,
+                        compressedSizeBytes: 0,
+                        durationMs: self.elapsedMs(since: startedAt),
+                        errorCode: .thermalThrottled,
+                        outputTempPath: nil,
+                        outputMimeType: nil,
+                        errorMessage: "Device thermal state (\(currentThermal)) is too high for hardware video encoding."
+                    )
+                    self.deliverToMain { completion(.success(paused)) }
+                    return
+                }
+
+                let result = await self.videoCompressor.compress(
+                    request: request,
                     originalSizeBytes: originalSizeBytes,
-                    durationMs: elapsedMs(since: startedAt),
-                    errorCode: .unsupportedCodec,
-                    errorMessage: "Hardware video engine will be enabled in Prompt 02."
+                    isCancelled: { [weak self] in
+                        guard let self = self else { return true }
+                        return self.isTaskCancelled(request.taskId) || self.isBridgeDisposed()
+                    },
+                    onProgress: { [weak self] progress in
+                        guard let self = self else { return }
+                        self.deliverToMain { [weak self] in
+                            guard let self = self, !self.isBridgeDisposed() else { return }
+                            self.onProgressChanged(request.taskId, progress)
+                        }
+                    }
                 )
-            ))
+
+                // Final atomic cancellation race guard immediately before returning .success
+                if result.status == .success && (self.consumeCancellation(taskId: request.taskId) || self.isBridgeDisposed()) {
+                    if let path = result.outputTempPath {
+                        try? self.fileManager.removeItem(atPath: path)
+                    }
+                    _ = try? self.storageGuard.cleanupTaskFiles(taskId: request.taskId)
+                    let cancelled = self.cancelledResult(
+                        taskId: request.taskId,
+                        originalSizeBytes: originalSizeBytes,
+                        durationMs: self.elapsedMs(since: startedAt),
+                        message: "Task cancelled prior to commit."
+                    )
+                    self.deliverToMain { completion(.success(cancelled)) }
+                    return
+                }
+
+                if result.status == .success {
+                    keepOutput = true
+                }
+                self.deliverToMain { completion(.success(result)) }
+            }
             return
         }
 
@@ -231,19 +323,25 @@ final class MediaEngineBridge: MediaEngineHostApi {
 
             do {
                 let result: CompressionResult = try await self.imageConcurrencyLimiter.withPermit(
-                    isCancelled: { self.isTaskCancelled(request.taskId) || self.isBridgeDisposed() }
+                    isCancelled: { [weak self] in
+                        guard let self = self else { return true }
+                        return self.isTaskCancelled(request.taskId) || self.isBridgeDisposed()
+                    }
                 ) {
                     await withCheckedContinuation { continuation in
                         self.workerQueue.async {
                             let res = self.imageCompressor.compress(
                                 request: request,
                                 originalSizeBytes: originalSizeBytes,
-                                isCancelled: { self.isTaskCancelled(request.taskId) || self.isBridgeDisposed() },
-                                onProgress: { progress in
-                                    self.deliverToMain {
-                                        if !self.isBridgeDisposed() {
-                                            self.onProgressChanged(request.taskId, progress)
-                                        }
+                                isCancelled: { [weak self] in
+                                    guard let self = self else { return true }
+                                    return self.isTaskCancelled(request.taskId) || self.isBridgeDisposed()
+                                },
+                                onProgress: { [weak self] progress in
+                                    guard let self = self else { return }
+                                    self.deliverToMain { [weak self] in
+                                        guard let self = self, !self.isBridgeDisposed() else { return }
+                                        self.onProgressChanged(request.taskId, progress)
                                     }
                                 }
                             )
@@ -307,11 +405,17 @@ final class MediaEngineBridge: MediaEngineHostApi {
     }
 
     func cancelTask(taskId: String) throws {
-        guard !taskId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let trimmed = taskId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         stateLock.lock()
-        cancelledTaskIds.insert(taskId)
+        cancelledTaskIds.insert(trimmed)
         stateLock.unlock()
-        _ = try? storageGuard.cleanupTaskFiles(taskId: taskId)
+
+        if videoCompressor.hasActiveSession(taskId: trimmed) {
+            videoCompressor.cancel(taskId: trimmed)
+        } else {
+            _ = try? storageGuard.cleanupTaskFiles(taskId: trimmed)
+        }
     }
 
     func checkStoragePreflight(inputFileSizeBytes: Int64) throws -> StorageCheckResult {

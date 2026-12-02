@@ -49,7 +49,7 @@ final class MediaEngineBridgeTests: XCTestCase {
         }
     }
 
-    func testCompressMediaValidatesMissingEmptyPreflightAndUnsupportedInOrder() throws {
+    func testCompressMediaValidatesMissingEmptyPreflightAndCorruptedVideoInOrder() throws {
         var available: Int64 = 10_000
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
@@ -81,7 +81,7 @@ final class MediaEngineBridgeTests: XCTestCase {
         XCTAssertEqual(zero.status, .failed)
         XCTAssertEqual(zero.errorCode, .corruptedInput)
 
-        // 3. Non-empty file + insufficient storage -> .insufficientStorage
+        // 3. Non-empty file + insufficient storage -> .insufficientStorage (preflight before decode)
         let realFile = tempRoot.appendingPathComponent("video.mp4")
         try Data(repeating: 1, count: 1000).write(to: realFile)
         available = 1500
@@ -90,15 +90,55 @@ final class MediaEngineBridgeTests: XCTestCase {
         XCTAssertEqual(lowSpace.errorCode, .insufficientStorage)
         XCTAssertEqual(lowSpace.originalSizeBytes, 1000)
 
-        // 4. Video file + sufficient storage -> .unsupportedCodec until Prompt 02
+        // 4. Non-decodable fake video bytes + sufficient storage -> real engine .corruptedInput (not stub unsupportedCodec)
         available = 1501
-        let stub = runCompress(bridge: bridge, taskId: "t_ok", inputPath: realFile.path, mediaType: .video)
-        XCTAssertEqual(stub.status, .failed)
-        XCTAssertEqual(stub.errorCode, .unsupportedCodec)
-        XCTAssertEqual(stub.originalSizeBytes, 1000)
+        let corrupt = runCompress(
+            bridge: bridge,
+            taskId: "t_ok",
+            inputPath: realFile.path,
+            mediaType: .video,
+            timeout: 15.0
+        )
+        XCTAssertEqual(corrupt.status, .failed)
+        XCTAssertEqual(corrupt.errorCode, .corruptedInput)
+        XCTAssertEqual(corrupt.originalSizeBytes, 1000)
+        XCTAssertNil(corrupt.outputTempPath)
 
         let remaining = (try? FileManager.default.contentsOfDirectory(atPath: guardUtil.workDirectory.path)) ?? []
         XCTAssertTrue(remaining.isEmpty)
+    }
+
+    func testVideoHardwareEncoderBusyWhenConcurrencyGateHeld() throws {
+        let guardUtil = StorageGuard(
+            workParentDirectory: tempRoot,
+            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 }
+        )
+        let monitor = ThermalMonitor(stateProvider: StubThermalProvider())
+        let gate = VideoConcurrencyGate(thermalLevelProvider: { .nominal })
+        XCTAssertTrue(gate.tryAcquire(taskId: "holder_task"))
+        defer { gate.release(taskId: "holder_task") }
+
+        let bridge = MediaEngineBridge(
+            storageGuard: guardUtil,
+            thermalMonitor: monitor,
+            onThermalLevelChanged: { _ in },
+            videoConcurrencyGate: gate
+        )
+
+        let fakeVideo = tempRoot.appendingPathComponent("busy.mp4")
+        try Data(repeating: 0xCD, count: 2_048).write(to: fakeVideo)
+
+        let busy = runCompress(
+            bridge: bridge,
+            taskId: "challenger_task",
+            inputPath: fakeVideo.path,
+            mediaType: .video
+        )
+        XCTAssertEqual(busy.status, .failed)
+        XCTAssertEqual(busy.errorCode, .hardwareEncoderBusy)
+        XCTAssertEqual(busy.originalSizeBytes, 2_048)
+        XCTAssertNil(busy.outputTempPath)
+        XCTAssertEqual(gate.currentActiveTaskId, "holder_task")
     }
 
     func testCancelTaskCleanupAndDisposeStopsThermalUpdates() throws {
@@ -213,7 +253,8 @@ final class MediaEngineBridgeTests: XCTestCase {
         inputPath: String,
         mediaType: MediaType = .image,
         preset: CompressionPreset = .smartBalance,
-        targetSizeBytes: Int64? = nil
+        targetSizeBytes: Int64? = nil,
+        timeout: TimeInterval = 5.0
     ) -> CompressionResult {
         let exp = expectation(description: "compress")
         var output: CompressionResult?
@@ -232,7 +273,7 @@ final class MediaEngineBridgeTests: XCTestCase {
             output = try? result.get()
             exp.fulfill()
         }
-        wait(for: [exp], timeout: 5.0)
+        wait(for: [exp], timeout: timeout)
         return output!
     }
 

@@ -25,6 +25,11 @@
 		A1000003000000000000000C /* PerceptualImageCompressorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000C /* PerceptualImageCompressorTests.swift */; };
 		A1000003000000000000000D /* MetadataHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000D /* MetadataHandlerTests.swift */; };
 		A1000003000000000000000E /* MotionAndLivePhotoExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */; };
+		A1000003000000000000000F /* HardwareVideoCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000F /* HardwareVideoCompressor.swift */; };
+		A10000030000000000000010 /* VideoBitratePlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000010 /* VideoBitratePlanner.swift */; };
+		A10000030000000000000011 /* VideoConcurrencyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000011 /* VideoConcurrencyGate.swift */; };
+		A10000030000000000000012 /* VideoBitratePlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000012 /* VideoBitratePlannerTests.swift */; };
+		A10000030000000000000013 /* HardwareVideoCompressorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000013 /* HardwareVideoCompressorTests.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -83,6 +88,11 @@
 		A1000001000000000000000C /* PerceptualImageCompressorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerceptualImageCompressorTests.swift; sourceTree = "<group>"; };
 		A1000001000000000000000D /* MetadataHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataHandlerTests.swift; sourceTree = "<group>"; };
 		A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionAndLivePhotoExtractorTests.swift; sourceTree = "<group>"; };
+		A1000001000000000000000F /* HardwareVideoCompressor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareVideoCompressor.swift; sourceTree = "<group>"; };
+		A10000010000000000000010 /* VideoBitratePlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoBitratePlanner.swift; sourceTree = "<group>"; };
+		A10000010000000000000011 /* VideoConcurrencyGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoConcurrencyGate.swift; sourceTree = "<group>"; };
+		A10000010000000000000012 /* VideoBitratePlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoBitratePlannerTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000013 /* HardwareVideoCompressorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareVideoCompressorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +116,8 @@
 				A1000001000000000000000C /* PerceptualImageCompressorTests.swift */,
 				A1000001000000000000000D /* MetadataHandlerTests.swift */,
 				A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */,
+				A10000010000000000000012 /* VideoBitratePlannerTests.swift */,
+				A10000010000000000000013 /* HardwareVideoCompressorTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -125,6 +137,7 @@
 				A10000020000000000000003 /* Common */,
 				A10000020000000000000004 /* Image */,
 				A10000020000000000000005 /* Metadata */,
+				A10000020000000000000006 /* Video */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -154,6 +167,16 @@
 				A1000001000000000000000B /* MetadataHandler.swift */,
 			);
 			path = Metadata;
+			sourceTree = "<group>";
+		};
+		A10000020000000000000006 /* Video */ = {
+			isa = PBXGroup;
+			children = (
+				A1000001000000000000000F /* HardwareVideoCompressor.swift */,
+				A10000010000000000000010 /* VideoBitratePlanner.swift */,
+				A10000010000000000000011 /* VideoConcurrencyGate.swift */,
+			);
+			path = Video;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -349,6 +372,8 @@
 				A1000003000000000000000C /* PerceptualImageCompressorTests.swift in Sources */,
 				A1000003000000000000000D /* MetadataHandlerTests.swift in Sources */,
 				A1000003000000000000000E /* MotionAndLivePhotoExtractorTests.swift in Sources */,
+				A10000030000000000000012 /* VideoBitratePlannerTests.swift in Sources */,
+				A10000030000000000000013 /* HardwareVideoCompressorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -366,6 +391,9 @@
 				A10000030000000000000009 /* LivePhotoExtractor.swift in Sources */,
 				A1000003000000000000000A /* PerceptualImageCompressor.swift in Sources */,
 				A1000003000000000000000B /* MetadataHandler.swift in Sources */,
+				A1000003000000000000000F /* HardwareVideoCompressor.swift in Sources */,
+				A10000030000000000000010 /* VideoBitratePlanner.swift in Sources */,
+				A10000030000000000000011 /* VideoConcurrencyGate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

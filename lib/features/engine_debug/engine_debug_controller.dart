@@ -62,8 +62,14 @@ final class EngineDebugController extends ChangeNotifier {
 
   bool _isRunning = false;
   double _progress = 0.0;
+  int _progressUpdateCount = 0;
+  int _lastProgressUpdateCount = 0;
   String? _activeTaskId;
   CompressionResult? _lastResult;
+  CompressionPreset? _lastRunPreset;
+  int? _lastRunTargetSizeBytes;
+  CompressionResult? _concurrencyProbeResult;
+  bool _isProbingConcurrency = false;
   String? _runError;
 
   int _taskCounter = 0;
@@ -100,8 +106,12 @@ final class EngineDebugController extends ChangeNotifier {
 
   bool get isRunning => _isRunning;
   double get progress => _progress;
+  int get progressUpdateCount => _progressUpdateCount;
+  int get lastProgressUpdateCount => _lastProgressUpdateCount;
   String? get activeTaskId => _activeTaskId;
   CompressionResult? get lastResult => _lastResult;
+  CompressionResult? get concurrencyProbeResult => _concurrencyProbeResult;
+  bool get isProbingConcurrency => _isProbingConcurrency;
   String? get runError => _runError;
 
   double? get savedPercent {
@@ -113,6 +123,50 @@ final class EngineDebugController extends ChangeNotifier {
     }
     final savedBytes = result.originalSizeBytes - result.compressedSizeBytes;
     return (savedBytes / result.originalSizeBytes) * 100.0;
+  }
+
+  double? get compressionRatio {
+    final result = _lastResult;
+    if (result == null ||
+        result.status != CompressionStatus.success ||
+        result.originalSizeBytes <= 0 ||
+        result.compressedSizeBytes <= 0) {
+      return null;
+    }
+    return result.originalSizeBytes / result.compressedSizeBytes;
+  }
+
+  double? get throughputMbPerSec {
+    final result = _lastResult;
+    if (result == null ||
+        result.status != CompressionStatus.success ||
+        result.originalSizeBytes <= 0 ||
+        result.durationMs <= 0) {
+      return null;
+    }
+    final mb = result.originalSizeBytes / (1024.0 * 1024.0);
+    final seconds = result.durationMs / 1000.0;
+    return mb / seconds;
+  }
+
+  String? get targetAccuracySummary {
+    final result = _lastResult;
+    final target = _lastRunTargetSizeBytes;
+    if (result == null ||
+        _lastRunPreset != CompressionPreset.targetSize ||
+        target == null ||
+        target <= 0 ||
+        result.status != CompressionStatus.success) {
+      return null;
+    }
+    final deltaPct = ((result.compressedSizeBytes - target) / target) * 100.0;
+    final sign = deltaPct >= 0 ? '+' : '';
+    final pass = result.compressedSizeBytes <= target &&
+        result.compressedSizeBytes >= (target * 0.85).floor();
+    final windowTag = result.compressedSizeBytes > target
+        ? 'OVER TARGET'
+        : (pass ? 'PASS [-15%, 0%]' : 'UNDER TARGET');
+    return '$sign${deltaPct.toStringAsFixed(1)}% ($windowTag)';
   }
 
   Future<void> initialize() async {
@@ -133,7 +187,11 @@ final class EngineDebugController extends ChangeNotifier {
 
     _progressSubscription ??= _gateway.progressStream.listen((event) {
       if (event.taskId == _activeTaskId) {
-        _progress = event.progress.clamp(0.0, 1.0);
+        final clamped = event.progress.clamp(0.0, 1.0);
+        if (clamped >= _progress) {
+          _progress = clamped;
+        }
+        _progressUpdateCount += 1;
         _safeNotify();
       }
     });
@@ -292,6 +350,16 @@ final class EngineDebugController extends ChangeNotifier {
     _safeNotify();
   }
 
+  void applyTargetSizePreset(int bytes) {
+    if (bytes <= 0) {
+      return;
+    }
+    _preset = CompressionPreset.targetSize;
+    _targetSizeBytes = bytes;
+    _runError = null;
+    _safeNotify();
+  }
+
   Future<void> runCompression() async {
     if (_isRunning || _isDisposed) {
       return;
@@ -309,7 +377,11 @@ final class EngineDebugController extends ChangeNotifier {
 
     _isRunning = true;
     _progress = 0.0;
+    _progressUpdateCount = 0;
     _activeTaskId = taskId;
+    _concurrencyProbeResult = null;
+    _lastRunPreset = _preset;
+    _lastRunTargetSizeBytes = _targetSizeBytes;
     _runError = null;
     _safeNotify();
 
@@ -325,13 +397,49 @@ final class EngineDebugController extends ChangeNotifier {
         maxDimensionPx: _maxDimensionPx,
         muteAudio: _muteAudio,
       );
-      _lastResult = await _gateway.compressMedia(request);
-      _progress = 1.0;
+      final result = await _gateway.compressMedia(request);
+      _lastResult = result;
+      _lastProgressUpdateCount = _progressUpdateCount;
+      if (result.status == CompressionStatus.success) {
+        _progress = 1.0;
+      }
     } catch (error) {
       _runError = error.toString();
     } finally {
       _isRunning = false;
       _activeTaskId = null;
+      _safeNotify();
+    }
+  }
+
+  Future<void> probeOverlappingVideoCall() async {
+    if (!_isRunning || _isProbingConcurrency || _isDisposed) {
+      return;
+    }
+    final media = _selectedMedia;
+    if (media == null) {
+      return;
+    }
+
+    _isProbingConcurrency = true;
+    _safeNotify();
+    try {
+      _taskCounter += 1;
+      final probeTaskId =
+          'dbg_busy_${DateTime.now().millisecondsSinceEpoch}_$_taskCounter';
+      final probeRequest = CompressionRequest(
+        taskId: probeTaskId,
+        inputPath: media.path,
+        mediaType: MediaType.video,
+        preset: CompressionPreset.smartBalance,
+        outputFormat: OutputFormat.autoOptimal,
+        stripPrivacyMetadata: false,
+      );
+      _concurrencyProbeResult = await _gateway.compressMedia(probeRequest);
+    } catch (error) {
+      _runError = error.toString();
+    } finally {
+      _isProbingConcurrency = false;
       _safeNotify();
     }
   }

@@ -19,7 +19,9 @@ final class FakeMediaEngineGateway implements MediaEngineGateway {
   );
   int reclaimedBytesToReturn = 4096;
   CompressionResult? compressResultToReturn;
+  CompressionResult? overlappingVideoProbeResultToReturn;
   CompressionRequest? lastCompressRequest;
+  int compressCallCount = 0;
   String? lastCancelledTaskId;
   int? lastPreflightInputBytes;
   Completer<CompressionResult>? pendingCompressCompleter;
@@ -46,8 +48,13 @@ final class FakeMediaEngineGateway implements MediaEngineGateway {
 
   @override
   Future<CompressionResult> compressMedia(CompressionRequest request) async {
+    compressCallCount += 1;
     lastCompressRequest = request;
-    if (pendingCompressCompleter != null) {
+    if (request.taskId.startsWith('dbg_busy_') &&
+        overlappingVideoProbeResultToReturn != null) {
+      return overlappingVideoProbeResultToReturn!;
+    }
+    if (pendingCompressCompleter != null && compressCallCount == 1) {
       return pendingCompressCompleter!.future;
     }
     return compressResultToReturn ??
@@ -239,5 +246,65 @@ void main() {
       ),
     );
     await inFlight;
+  });
+
+  test('enforces monotonic video progress, targetSize telemetry, and hardwareEncoderBusy probe', () async {
+    await controller.initialize();
+    await controller.applyManualFilePath('/data/local/tmp/4k60_sample.mp4');
+    expect(controller.mediaType, MediaType.video);
+
+    controller.applyTargetSizePreset(16 * 1024 * 1024);
+    expect(controller.preset, CompressionPreset.targetSize);
+    expect(controller.targetSizeBytes, 16 * 1024 * 1024);
+
+    final completer = Completer<CompressionResult>();
+    gateway.pendingCompressCompleter = completer;
+    gateway.overlappingVideoProbeResultToReturn = CompressionResult(
+      taskId: 'dbg_busy_test',
+      status: CompressionStatus.failed,
+      originalSizeBytes: 50 * 1024 * 1024,
+      compressedSizeBytes: 0,
+      durationMs: 1,
+      errorCode: CompressionErrorCode.hardwareEncoderBusy,
+      errorMessage: 'Max 1 concurrent video encode active.',
+    );
+
+    final runFuture = controller.runCompression();
+    final activeId = controller.activeTaskId!;
+
+    gateway.progressController.add((taskId: activeId, progress: 0.75));
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.progress, closeTo(0.75, 0.001));
+
+    // Regressing progress event must be clamped monotonically.
+    gateway.progressController.add((taskId: activeId, progress: 0.40));
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.progress, closeTo(0.75, 0.001));
+    expect(controller.progressUpdateCount, 2);
+
+    await controller.probeOverlappingVideoCall();
+    expect(
+      controller.concurrencyProbeResult?.errorCode,
+      CompressionErrorCode.hardwareEncoderBusy,
+    );
+
+    completer.complete(
+      CompressionResult(
+        taskId: activeId,
+        status: CompressionStatus.success,
+        originalSizeBytes: 60 * 1024 * 1024,
+        compressedSizeBytes: 15 * 1024 * 1024,
+        durationMs: 4000,
+        errorCode: CompressionErrorCode.none,
+        outputTempPath: '/cache/aeroshrink_work/out.mp4',
+        outputMimeType: 'video/mp4',
+      ),
+    );
+    await runFuture;
+
+    expect(controller.compressionRatio, closeTo(4.0, 0.01));
+    expect(controller.throughputMbPerSec, closeTo(15.0, 0.01));
+    expect(controller.lastProgressUpdateCount, 2);
+    expect(controller.targetAccuracySummary, contains('PASS [-15%, 0%]'));
   });
 }

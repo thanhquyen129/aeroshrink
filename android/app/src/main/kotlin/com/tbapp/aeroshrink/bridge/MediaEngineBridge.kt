@@ -8,6 +8,8 @@ import com.tbapp.aeroshrink.engine.common.ThermalMonitor
 import com.tbapp.aeroshrink.engine.image.ImageConcurrencyLimiter
 import com.tbapp.aeroshrink.engine.image.PerceptualImageCompressor
 import com.tbapp.aeroshrink.engine.image.ThermalThrottledException
+import com.tbapp.aeroshrink.engine.video.HardwareVideoCompressor
+import com.tbapp.aeroshrink.engine.video.VideoConcurrencyGate
 import io.flutter.plugin.common.BinaryMessenger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Pigeon HostApi bridge connecting Flutter to native `StorageGuard`, `ThermalMonitor`,
- * and hardware/OS-accelerated `PerceptualImageCompressor`.
+ * `PerceptualImageCompressor`, and Media3-backed `HardwareVideoCompressor`.
  */
 class MediaEngineBridge(
     private val storageGuard: StorageGuard,
@@ -33,6 +35,11 @@ class MediaEngineBridge(
     private val imageConcurrencyLimiter: ImageConcurrencyLimiter = ImageConcurrencyLimiter(
         thermalLevelProvider = { thermalMonitor.currentThermalLevel() },
     ),
+    private val videoCompressor: HardwareVideoCompressor = HardwareVideoCompressor(
+        storageGuard = storageGuard,
+        thermalMonitor = thermalMonitor,
+    ),
+    private val videoConcurrencyGate: VideoConcurrencyGate = VideoConcurrencyGate(thermalMonitor),
     private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val mainHandler: Handler? = null,
@@ -42,10 +49,26 @@ class MediaEngineBridge(
         applicationContext: Context,
         binaryMessenger: BinaryMessenger,
     ) : this(
-        storageGuard = StorageGuard(applicationContext.applicationContext.cacheDir),
-        thermalMonitor = ThermalMonitor(applicationContext.applicationContext),
+        appContext = applicationContext.applicationContext,
+        binaryMessenger = binaryMessenger,
+    )
+
+    private constructor(
+        appContext: Context,
+        binaryMessenger: BinaryMessenger,
+        guard: StorageGuard = StorageGuard(appContext.cacheDir),
+        thermal: ThermalMonitor = ThermalMonitor(appContext),
+    ) : this(
+        storageGuard = guard,
+        thermalMonitor = thermal,
         onThermalLevelChanged = createProgressThermalCallback(binaryMessenger),
         onProgressChanged = createProgressUpdateCallback(binaryMessenger),
+        videoCompressor = HardwareVideoCompressor(
+            applicationContext = appContext,
+            storageGuard = guard,
+            thermalMonitor = thermal,
+        ),
+        videoConcurrencyGate = VideoConcurrencyGate(thermal),
         mainHandler = Handler(Looper.getMainLooper()),
     )
 
@@ -74,6 +97,7 @@ class MediaEngineBridge(
     fun dispose() {
         if (disposed.compareAndSet(false, true)) {
             thermalMonitor.stopListening()
+            videoCompressor.dispose()
             cancelledTaskIds.clear()
             bridgeScope.cancel()
         }
@@ -194,18 +218,7 @@ class MediaEngineBridge(
         }
 
         if (request.mediaType == MediaType.VIDEO) {
-            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
-            callback(
-                Result.success(
-                    failedResult(
-                        taskId = request.taskId,
-                        originalSizeBytes = originalSizeBytes,
-                        durationMs = elapsedSince(startedAtMs),
-                        errorCode = CompressionErrorCode.UNSUPPORTED_CODEC,
-                        errorMessage = "Hardware video engine will be enabled in Prompt 02.",
-                    ),
-                ),
-            )
+            compressVideo(request, originalSizeBytes, startedAtMs, callback)
             return
         }
 
@@ -306,9 +319,145 @@ class MediaEngineBridge(
         }
     }
 
+    private fun compressVideo(
+        request: CompressionRequest,
+        originalSizeBytes: Long,
+        startedAtMs: Long,
+        callback: (Result<CompressionResult>) -> Unit,
+    ) {
+        if (disposed.get()) {
+            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+            deliverResult(
+                callback,
+                cancelledResult(
+                    taskId = request.taskId,
+                    originalSizeBytes = originalSizeBytes,
+                    durationMs = elapsedSince(startedAtMs),
+                    message = "Engine bridge is disposed.",
+                ),
+            )
+            return
+        }
+
+        if (!videoConcurrencyGate.tryAcquire(request.taskId)) {
+            runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+            deliverResult(
+                callback,
+                failedResult(
+                    taskId = request.taskId,
+                    originalSizeBytes = originalSizeBytes,
+                    durationMs = elapsedSince(startedAtMs),
+                    errorCode = CompressionErrorCode.HARDWARE_ENCODER_BUSY,
+                    errorMessage = "Hardware video encoder is busy with another active task.",
+                ),
+            )
+            return
+        }
+
+        val job = bridgeScope.launch {
+            var keepOutput = false
+            try {
+                if (videoConcurrencyGate.isThermalSevereOrCritical()) {
+                    deliverResult(
+                        callback,
+                        CompressionResult(
+                            taskId = request.taskId,
+                            status = CompressionStatus.THERMAL_PAUSED,
+                            originalSizeBytes = originalSizeBytes,
+                            compressedSizeBytes = 0L,
+                            durationMs = elapsedSince(startedAtMs),
+                            errorCode = CompressionErrorCode.THERMAL_THROTTLED,
+                            outputTempPath = null,
+                            outputMimeType = null,
+                            errorMessage = "Paused hardware video compression due to severe device thermal state.",
+                        ),
+                    )
+                    return@launch
+                }
+
+                val result = videoCompressor.compress(
+                    request = request,
+                    originalSizeBytes = originalSizeBytes,
+                    isCancelled = { cancelledTaskIds.contains(request.taskId) || disposed.get() },
+                    onProgress = { progress ->
+                        dispatchToMain {
+                            onProgressChanged(request.taskId, progress)
+                        }
+                    },
+                )
+
+                // Final atomic cancellation race guard immediately before delivering SUCCESS.
+                if (result.status == CompressionStatus.SUCCESS &&
+                    (cancelledTaskIds.remove(request.taskId) || disposed.get())
+                ) {
+                    result.outputTempPath?.let { path -> runCatching { File(path).delete() } }
+                    runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+                    deliverResult(
+                        callback,
+                        cancelledResult(
+                            taskId = request.taskId,
+                            originalSizeBytes = originalSizeBytes,
+                            durationMs = elapsedSince(startedAtMs),
+                            message = "Task cancelled prior to commit.",
+                        ),
+                    )
+                    return@launch
+                }
+
+                if (result.status == CompressionStatus.SUCCESS) {
+                    keepOutput = true
+                }
+                deliverResult(callback, result)
+            } catch (_: CancellationException) {
+                cancelledTaskIds.remove(request.taskId)
+                deliverResult(
+                    callback,
+                    cancelledResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        message = "Video compression cancelled.",
+                    ),
+                )
+            } catch (oom: OutOfMemoryError) {
+                deliverResult(
+                    callback,
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.UNKNOWN,
+                        errorMessage = oom.message ?: "Out of memory during video compression.",
+                    ),
+                )
+            } catch (t: Throwable) {
+                deliverResult(
+                    callback,
+                    failedResult(
+                        taskId = request.taskId,
+                        originalSizeBytes = originalSizeBytes,
+                        durationMs = elapsedSince(startedAtMs),
+                        errorCode = CompressionErrorCode.UNKNOWN,
+                        errorMessage = t.message ?: "Unexpected video compression error.",
+                    ),
+                )
+            } finally {
+                videoConcurrencyGate.release(request.taskId)
+                if (!keepOutput) {
+                    runCatching { storageGuard.cleanupTaskFiles(request.taskId) }
+                }
+                cancelledTaskIds.remove(request.taskId)
+            }
+        }
+        job.invokeOnCompletion {
+            videoConcurrencyGate.release(request.taskId)
+        }
+    }
+
     override fun cancelTask(taskId: String) {
         if (taskId.isNotBlank()) {
             cancelledTaskIds.add(taskId)
+            videoCompressor.cancel(taskId)
             runCatching { storageGuard.cleanupTaskFiles(taskId) }
         }
     }

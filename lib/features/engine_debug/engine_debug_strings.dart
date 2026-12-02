@@ -42,12 +42,29 @@ abstract final class EngineDebugStrings {
 
   static const String runButton = 'Run compressMedia';
   static const String cancelButton = 'Cancel Task';
+  static const String probeBusyButton = 'Probe 2nd Video (Busy Check)';
 
-  static const String resultSectionTitle = 'Compression Result';
+  static const String presetChipWhatsApp16Mb = 'WhatsApp 16 MB';
+  static const String presetChipGmail25Mb = 'Gmail 25 MB';
+  static const String presetChipId100Kb = 'ID 100 KB';
+
+  static const String liveProgressPrefix = 'Encoding Progress';
+  static const String liveTaskPrefix = 'Active Task';
+  static const String liveEventsSuffix = 'events';
+
+  static const String concurrencyProbeSectionTitle =
+      'Concurrency Lock Probe (Max 1 Video)';
+
+  static const String resultSectionTitle = 'Compression Result & Video Telemetry';
+  static const String resultTaskId = 'Task ID';
   static const String resultOriginalSize = 'Original Size';
   static const String resultCompressedSize = 'Compressed Size';
   static const String resultPercentSaved = '% Saved';
+  static const String resultCompressionRatio = 'Compression Ratio';
   static const String resultDurationMs = 'Duration';
+  static const String resultThroughput = 'Input Throughput';
+  static const String resultProgressEvents = 'Progress Updates';
+  static const String resultTargetAccuracy = 'Target Accuracy';
   static const String resultStatus = 'Status';
   static const String resultErrorCode = 'Error Code';
   static const String resultOutputPath = 'Output Temp Path';
