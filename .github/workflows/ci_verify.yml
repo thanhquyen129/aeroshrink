@@ -77,17 +77,46 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
-      - name: Boot iPhone 16 simulator
+      - name: Select and boot iOS Simulator
         run: |
-          xcrun simctl boot "iPhone 16" || true
-          xcrun simctl bootstatus "iPhone 16" -b
+          xcodebuild -version
+          xcrun simctl list devices available
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, subprocess, sys
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and d.get("name", "").startswith("iPhone"):
+                      candidates.append((runtime, d["name"], d["udid"]))
+
+          if not candidates:
+              sys.stderr.write("No available iPhone simulator found!\n")
+              sys.exit(1)
+
+          def rank(item):
+              runtime, name, _ = item
+              exact_16 = 2 if name == "iPhone 16" else (1 if name.startswith("iPhone 16") else 0)
+              return (exact_16, runtime, name)
+
+          runtime, name, udid = sorted(candidates, key=rank, reverse=True)[0]
+          print(f"SIM_RUNTIME={runtime}")
+          print(f"SIM_NAME={name}")
+          print(f"SIM_UDID={udid}")
+          PY
+          echo "Selected simulator: $SIM_NAME ($SIM_UDID) [$SIM_RUNTIME]"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
 
       - name: Run RunnerTests XCTest suite
         run: >
           xcodebuild test
           -workspace ios/Runner.xcworkspace
           -scheme Runner
-          -destination 'platform=iOS Simulator,name=iPhone 16'
+          -destination "platform=iOS Simulator,id=$SIM_UDID"
           -only-testing:RunnerTests
           -resultBundlePath ios-verify.xcresult
           CODE_SIGNING_ALLOWED=NO
