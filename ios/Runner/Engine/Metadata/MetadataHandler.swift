@@ -56,16 +56,20 @@ enum MetadataHandler {
 
             var cleanedTiff = (rawProps[kCGImagePropertyTIFFDictionary] as? [CFString: Any]) ?? [:]
             for key in tiffPrivacyKeys {
-                cleanedTiff[key] = kCFNull
+                cleanedTiff.removeValue(forKey: key)
             }
             cleanedTiff[kCGImagePropertyTIFFOrientation] = normalizedOrientation
             outputProps[kCGImagePropertyTIFFDictionary] = cleanedTiff
 
             if var cleanedExif = rawProps[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 for key in exifPrivacyKeys {
-                    cleanedExif[key] = kCFNull
+                    cleanedExif.removeValue(forKey: key)
                 }
-                outputProps[kCGImagePropertyExifDictionary] = cleanedExif
+                if !cleanedExif.isEmpty {
+                    outputProps[kCGImagePropertyExifDictionary] = cleanedExif
+                } else {
+                    outputProps[kCGImagePropertyExifDictionary] = kCFNull
+                }
             }
 
             if let colorModel = rawProps[kCGImagePropertyColorModel] {
@@ -130,14 +134,43 @@ enum MetadataHandler {
             return false
         }
 
-        let props = buildDestinationProperties(
-            from: source,
-            imageIndex: 0,
-            stripPrivacyMetadata: stripPrivacyMetadata,
-            pixelsAlreadyOriented: pixelsAlreadyOriented
+        let normalizedOrientation: Int = pixelsAlreadyOriented
+            ? 1
+            : sourceOrientation(from: source, imageIndex: 0)
+
+        let targetMetadata: CGMutableImageMetadata
+        var copyOptions: [CFString: Any] = [
+            kCGImageDestinationMergeMetadata: false,
+        ]
+
+        if stripPrivacyMetadata {
+            targetMetadata = CGImageMetadataCreateMutable()
+            copyOptions[kCGImageMetadataShouldExcludeGPS] = true
+            copyOptions[kCGImageMetadataShouldExcludeXMP] = true
+        } else if let srcMeta = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
+                  let mutableCopy = CGImageMetadataCreateMutableCopy(srcMeta) {
+            targetMetadata = mutableCopy
+        } else {
+            targetMetadata = CGImageMetadataCreateMutable()
+        }
+
+        CGImageMetadataRegisterNamespaceForPrefix(
+            targetMetadata,
+            kCGImageMetadataNamespaceTIFF,
+            kCGImageMetadataPrefixTIFF,
+            nil
         )
-        CGImageDestinationAddImageFromSource(dest, source, 0, props as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { return false }
+        CGImageMetadataSetValueWithPath(
+            targetMetadata,
+            nil,
+            "tiff:Orientation" as CFString,
+            "\(normalizedOrientation)" as CFString
+        )
+        copyOptions[kCGImageDestinationMetadata] = targetMetadata
+
+        guard CGImageDestinationCopyImageSource(dest, source, copyOptions as CFDictionary, nil) else {
+            return false
+        }
 
         do {
             if FileManager.default.fileExists(atPath: destinationURL.path) {

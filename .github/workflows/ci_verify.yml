@@ -118,5 +118,6 @@ jobs:
           -scheme Runner
           -destination "platform=iOS Simulator,id=$SIM_UDID"
           -only-testing:RunnerTests
+          -parallel-testing-enabled NO
           -resultBundlePath ios-verify.xcresult
           CODE_SIGNING_ALLOWED=NO
