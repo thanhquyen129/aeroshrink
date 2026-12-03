@@ -669,29 +669,45 @@ class PerceptualImageCompressor(
                     bestUnderCapFile = candidateFile
                     bestUnderCapSize = size
                     if (size < floorTargetBytes && !isCancelled()) {
-                        // One upward quality polish at the chosen scaled edge to approach [-15%, 0%]
-                        val polishFile = storageGuard.createTempOutputFile(request.taskId, targetFormat.extension)
-                        scratchFiles.add(polishFile)
-                        val polishAttempt = encoder.encodeToFile(
-                            sourceFile = workingSourceFile,
-                            destFile = polishFile,
-                            probe = probe,
-                            targetFormat = targetFormat,
-                            maxLongEdgePx = edge,
-                            quality = 86,
-                            stripPrivacyMetadata = request.stripPrivacyMetadata,
-                        )
-                        if (polishAttempt != null && encoder.validateOutputImage(polishFile)) {
+                        // Bounded upward quality binary search at the chosen scaled edge to hit [-15%, 0%]
+                        var pLow = roundQuality + 1
+                        var pHigh = QUALITY_CEILING
+                        var polishIter = 0
+                        while (pLow <= pHigh && polishIter < MAX_DOWNSCALE_POLISH_ITERS && !isCancelled()) {
+                            polishIter += 1
+                            val pMid = (pLow + pHigh) / 2
+                            val polishFile = storageGuard.createTempOutputFile(request.taskId, targetFormat.extension)
+                            scratchFiles.add(polishFile)
+                            val polishAttempt = encoder.encodeToFile(
+                                sourceFile = workingSourceFile,
+                                destFile = polishFile,
+                                probe = probe,
+                                targetFormat = targetFormat,
+                                maxLongEdgePx = edge,
+                                quality = pMid,
+                                stripPrivacyMetadata = request.stripPrivacyMetadata,
+                            )
+                            if (polishAttempt == null || !encoder.validateOutputImage(polishFile)) {
+                                polishFile.delete()
+                                break
+                            }
                             val polishSize = polishFile.length()
-                            if (polishSize in (bestUnderCapSize + 1)..targetBytes) {
-                                bestUnderCapFile.delete()
-                                bestUnderCapFile = polishFile
-                                bestUnderCapSize = polishSize
+                            if (polishSize <= targetBytes) {
+                                if (polishSize > bestUnderCapSize) {
+                                    bestUnderCapFile?.delete()
+                                    bestUnderCapFile = polishFile
+                                    bestUnderCapSize = polishSize
+                                } else {
+                                    polishFile.delete()
+                                }
+                                if (bestUnderCapSize >= floorTargetBytes) {
+                                    break
+                                }
+                                pLow = pMid + 1
                             } else {
                                 polishFile.delete()
+                                pHigh = pMid - 1
                             }
-                        } else {
-                            polishFile.delete()
                         }
                     }
                     break
@@ -848,6 +864,7 @@ class PerceptualImageCompressor(
     companion object {
         const val MAX_QUALITY_SEARCH_ITERS = 6
         const val MAX_DOWNSCALE_ROUNDS = 3
+        const val MAX_DOWNSCALE_POLISH_ITERS = 4
         const val QUALITY_FLOOR = 35
         const val QUALITY_CEILING = 92
         const val MIN_TARGET_DOWNSCALE_EDGE_PX = 320

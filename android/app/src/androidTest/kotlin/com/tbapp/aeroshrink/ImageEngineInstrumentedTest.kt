@@ -30,19 +30,32 @@ import java.nio.charset.StandardCharsets
 @RunWith(AndroidJUnit4::class)
 class ImageEngineInstrumentedTest {
 
-    private fun createHighDetailTestJpeg(targetFile: File, width: Int = 2400, height: Int = 1800) {
+    private fun createHighDetailTestJpeg(
+        targetFile: File,
+        width: Int = 2400,
+        height: Int = 1800,
+        quality: Int = 98,
+    ) {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
-            val canvas = Canvas(bitmap)
-            val paint = Paint()
-            for (y in 0 until height step 32) {
-                for (x in 0 until width step 32) {
-                    paint.color = Color.rgb((x * 7) % 255, (y * 13) % 255, ((x + y) * 3) % 255)
-                    canvas.drawRect(x.toFloat(), y.toFloat(), (x + 32).toFloat(), (y + 32).toFloat(), paint)
+            // Fill with deterministic high-frequency per-pixel texture (not 8x8 MCU-aligned flat blocks)
+            // so Q=98 vs Q=80 exhibits realistic photographic AC-coefficient compression savings.
+            val pixels = IntArray(width * height)
+            var state = 0x12345678
+            for (y in 0 until height) {
+                val rowOffset = y * width
+                for (x in 0 until width) {
+                    state = state * 1664525 + 1013904223
+                    val noise = (state ushr 24) and 0x3F
+                    val r = ((x * 5 + y * 3 + noise) and 0xFF)
+                    val g = ((x * 3 + y * 7 + ((state ushr 16) and 0x3F)) and 0xFF)
+                    val b = (((x xor y) * 2 + ((state ushr 8) and 0x3F)) and 0xFF)
+                    pixels[rowOffset + x] = Color.rgb(r, g, b)
                 }
             }
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
             FileOutputStream(targetFile).use { out ->
-                assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 98, out))
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out))
             }
         } finally {
             bitmap.recycle()
@@ -128,10 +141,13 @@ class ImageEngineInstrumentedTest {
                 onProgress = {},
             )
             assertEquals(CompressionStatus.SUCCESS, targetResult.status)
-            assertTrue(targetResult.compressedSizeBytes in (85 * 1024L)..(100 * 1024L))
+            assertTrue(
+                "Expected compressedSizeBytes in [${85 * 1024}..${100 * 1024}], got ${targetResult.compressedSizeBytes}",
+                targetResult.compressedSizeBytes in (85 * 1024L)..(100 * 1024L),
+            )
 
-            // 4. Motion Photo extraction strips trailing MP4 bytes while keeping EXIF
-            val mp4Trailer = "MotionPhoto_Data".toByteArray(StandardCharsets.US_ASCII) + ByteArray(256 * 1024) { 0x55 }
+            // 4. Motion Photo extraction strips trailing MP4 bytes (1 MB realistic 3s clip) while keeping EXIF
+            val mp4Trailer = "MotionPhoto_Data".toByteArray(StandardCharsets.US_ASCII) + ByteArray(1024 * 1024) { 0x55 }
             val motionFile = File(workRoot, "motion_sample.jpg").apply {
                 writeBytes(sourceJpeg.readBytes() + mp4Trailer)
             }
@@ -154,9 +170,9 @@ class ImageEngineInstrumentedTest {
             assertFalse(MotionPhotoExtractor.inspect(extractedFile).isMotionPhoto)
             assertEquals("2025:06:15 14:30:00", ExifInterface(extractedFile.absolutePath).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
 
-            // 5. Smart Skip on tiny compressed image
+            // 5. Smart Skip on tiny already-compressed image
             val tinyJpeg = File(workRoot, "tiny.jpg")
-            createHighDetailTestJpeg(tinyJpeg, width = 64, height = 64)
+            createHighDetailTestJpeg(tinyJpeg, width = 64, height = 64, quality = 75)
             val skipRes = compressor.compress(
                 request = CompressionRequest(
                     taskId = "inst_skip",
