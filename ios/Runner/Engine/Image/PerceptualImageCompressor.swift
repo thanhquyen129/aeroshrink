@@ -37,6 +37,7 @@ enum EncodedImageFormatIOS {
 final class PerceptualImageCompressor {
     static let maxQualitySearchIters = 6
     static let maxDownscaleRounds = 3
+    static let maxDownscalePolishIters = 4
     static let qualityFloor = 35
     static let qualityCeiling = 92
     static let minTargetDownscaleEdgePx = 320
@@ -457,34 +458,56 @@ final class PerceptualImageCompressor {
                 if size <= targetBytes {
                     bestUnderCapURL = candidateURL
                     bestUnderCapSize = size
-                    if size < floorTargetBytes && !isCancelled(),
-                       let polishURL = try? storageGuard.createTempOutputFile(
-                           taskId: request.taskId,
-                           extension: targetFormat.fileExtension
-                       ) {
-                        scratchURLs.append(polishURL)
-                        let polished = autoreleasepool {
-                            encodeImage(
-                                from: workingURL,
-                                to: polishURL,
-                                sourceWidth: sourceWidth,
-                                sourceHeight: sourceHeight,
-                                targetFormat: targetFormat,
-                                maxLongEdgePx: edge,
-                                qualityPercent: 86,
-                                stripPrivacyMetadata: request.stripPrivacyMetadata
-                            )
-                        }
-                        if polished,
-                           validateOutputImage(at: polishURL),
-                           let polishSize = fileSize(at: polishURL),
-                           polishSize > bestUnderCapSize,
-                           polishSize <= targetBytes {
-                            try? fileManager.removeItem(at: candidateURL)
-                            bestUnderCapURL = polishURL
-                            bestUnderCapSize = polishSize
-                        } else {
-                            try? fileManager.removeItem(at: polishURL)
+                    if size < floorTargetBytes && !isCancelled() {
+                        var pLow = roundQuality + 1
+                        var pHigh = PerceptualImageCompressor.qualityCeiling
+                        var polishIter = 0
+                        while pLow <= pHigh && polishIter < PerceptualImageCompressor.maxDownscalePolishIters && !isCancelled() {
+                            polishIter += 1
+                            let pMid = (pLow + pHigh) / 2
+                            guard let polishURL = try? storageGuard.createTempOutputFile(
+                                taskId: request.taskId,
+                                extension: targetFormat.fileExtension
+                            ) else {
+                                break
+                            }
+                            scratchURLs.append(polishURL)
+                            let polished = autoreleasepool {
+                                encodeImage(
+                                    from: workingURL,
+                                    to: polishURL,
+                                    sourceWidth: sourceWidth,
+                                    sourceHeight: sourceHeight,
+                                    targetFormat: targetFormat,
+                                    maxLongEdgePx: edge,
+                                    qualityPercent: pMid,
+                                    stripPrivacyMetadata: request.stripPrivacyMetadata
+                                )
+                            }
+                            guard polished,
+                                  validateOutputImage(at: polishURL),
+                                  let polishSize = fileSize(at: polishURL) else {
+                                try? fileManager.removeItem(at: polishURL)
+                                break
+                            }
+                            if polishSize <= targetBytes {
+                                if polishSize > bestUnderCapSize {
+                                    if let prev = bestUnderCapURL {
+                                        try? fileManager.removeItem(at: prev)
+                                    }
+                                    bestUnderCapURL = polishURL
+                                    bestUnderCapSize = polishSize
+                                } else {
+                                    try? fileManager.removeItem(at: polishURL)
+                                }
+                                if bestUnderCapSize >= floorTargetBytes {
+                                    break
+                                }
+                                pLow = pMid + 1
+                            } else {
+                                try? fileManager.removeItem(at: polishURL)
+                                pHigh = pMid - 1
+                            }
                         }
                     }
                     break
