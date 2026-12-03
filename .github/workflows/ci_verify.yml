@@ -81,7 +81,7 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list devices available
-          python3 - <<'PY' >> "$GITHUB_ENV"
+          SIM_UDID=$(python3 - <<'PY'
           import json, subprocess, sys
 
           data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
@@ -103,11 +103,11 @@ jobs:
               return (exact_16, runtime, name)
 
           runtime, name, udid = sorted(candidates, key=rank, reverse=True)[0]
-          print(f"SIM_RUNTIME={runtime}")
-          print(f"SIM_NAME={name}")
-          print(f"SIM_UDID={udid}")
+          sys.stderr.write(f"Selected simulator: {name} ({udid}) [{runtime}]\n")
+          print(udid)
           PY
-          echo "Selected simulator: $SIM_NAME ($SIM_UDID) [$SIM_RUNTIME]"
+          )
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
 
