@@ -5,6 +5,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate {
   private var mediaEngineBridge: MediaEngineBridge?
   private var batchQueueBridge: BatchQueueBridge?
+  private var mediaScannerBridge: MediaScannerBridge?
   private weak var bridgeBinaryMessenger: FlutterBinaryMessenger?
 
   override func application(
@@ -30,6 +31,15 @@ import UIKit
       queueBridge.start()
       batchQueueBridge = queueBridge
 
+      let scannerBridge = MediaScannerBridge(
+        binaryMessenger: messenger,
+        textureRegistry: controller.engine.textureRegistry,
+        presenter: controller,
+        container: container
+      )
+      MediaScannerHostApiSetup.setUp(binaryMessenger: messenger, api: scannerBridge)
+      mediaScannerBridge = scannerBridge
+
       bridgeBinaryMessenger = messenger
     }
 
@@ -42,6 +52,9 @@ import UIKit
   }
 
   private func teardownBridges() {
+    mediaScannerBridge?.dispose()
+    mediaScannerBridge = nil
+
     batchQueueBridge?.dispose()
     batchQueueBridge = nil
 
@@ -49,6 +62,7 @@ import UIKit
     mediaEngineBridge = nil
 
     if let messenger = bridgeBinaryMessenger {
+      MediaScannerHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       BatchQueueHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       MediaEngineHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       bridgeBinaryMessenger = nil

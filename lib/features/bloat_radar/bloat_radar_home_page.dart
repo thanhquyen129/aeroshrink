@@ -1,0 +1,378 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/generated/media_scanner_api.g.dart';
+import '../../l10n/aeroshrink_strings.dart';
+import '../batch_queue/batch_queue_repository.dart';
+import '../engine_debug/engine_debug_controller.dart';
+import '../engine_debug/engine_debug_screen.dart';
+import '../preview/before_after_preview_page.dart';
+import '../safety_net/safety_net_history_sheet.dart';
+import '../shrink_flow/completion_page.dart';
+import '../shrink_flow/preset_page.dart';
+import 'bloat_radar_controller.dart';
+import 'bloat_score.dart';
+import 'format_bytes.dart';
+
+class BloatRadarHomePage extends StatefulWidget {
+  const BloatRadarHomePage({
+    required this.controller,
+    required this.debugController,
+    required this.batchQueueRepository,
+    super.key,
+  });
+
+  final BloatRadarController controller;
+  final EngineDebugController debugController;
+  final BatchQueueRepository batchQueueRepository;
+
+  @override
+  State<BloatRadarHomePage> createState() => _BloatRadarHomePageState();
+}
+
+class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
+  bool _selectMode = false;
+  String? _dragAnchorId;
+
+  BloatRadarController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (c.phase == BloatRadarPhase.completed && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CompletionPage(
+              controller: c,
+              batchQueueRepository: widget.batchQueueRepository,
+            ),
+          ),
+        );
+      });
+    }
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AeroShrinkStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: GestureDetector(
+          onLongPress: () => _openDebug(context),
+          child: Text(s.appTitle),
+        ),
+        actions: [
+          IconButton(
+            tooltip: s.safetyNetTitle,
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => SafetyNetHistorySheet(
+                  repository: widget.batchQueueRepository,
+                ),
+              );
+            },
+            icon: const Icon(Icons.history),
+          ),
+        ],
+      ),
+      body: _buildBody(s),
+      bottomNavigationBar: c.selectedCount > 0
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PresetPage(controller: c),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    '${s.nextPreset} · ${c.selectedCount} ${s.selectedCount}',
+                  ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildBody(AeroShrinkStrings s) {
+    switch (c.phase) {
+      case BloatRadarPhase.checkingPermission:
+      case BloatRadarPhase.scanning:
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(s.scanning),
+              if (c.phase == BloatRadarPhase.scanning)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: LinearProgressIndicator(value: c.scanProgress),
+                ),
+            ],
+          ),
+        );
+      case BloatRadarPhase.needPermission:
+        return _PermissionPane(
+          title: s.permissionDeniedTitle,
+          body: s.permissionDeniedBody,
+          actionLabel: s.grantAccess,
+          onAction: () => unawaited(c.requestAccess()),
+        );
+      case BloatRadarPhase.limitedAccess:
+      case BloatRadarPhase.ready:
+      case BloatRadarPhase.shrinking:
+      case BloatRadarPhase.completed:
+        return _readyBody(s);
+      case BloatRadarPhase.error:
+        return Center(child: Text(c.errorMessage ?? 'Error'));
+    }
+  }
+
+  Widget _readyBody(AeroShrinkStrings s) {
+    final items = c.visibleItems;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (c.accessLevel == LibraryAccessLevel.limited)
+          MaterialBanner(
+            content: Text(s.limitedAccessBody),
+            actions: [
+              TextButton(
+                onPressed: () => unawaited(c.openLimitedPicker()),
+                child: Text(s.selectMore),
+              ),
+            ],
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Text(
+            s.libraryUses(
+              formatBytes(c.headline.totalBytes),
+              formatBytes(c.headline.estimatedReclaimableBytes),
+            ),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: BloatBucketId.values.map((bucket) {
+              final selected = c.activeBucket == bucket;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(_bucketLabel(s, bucket)),
+                  selected: selected,
+                  onSelected: (_) => c.selectBucket(bucket),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: c.selectAllOver50MbInActiveBucket,
+                child: Text(s.selectAllOver50Mb),
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() => _selectMode = !_selectMode);
+                },
+                child: Text(_selectMode ? 'Done' : 'Select'),
+              ),
+              if (c.selectedCount > 0)
+                TextButton(
+                  onPressed: c.clearSelection,
+                  child: const Text('Clear'),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? Center(child: Text(s.emptyLibrary))
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    _prefetchVisible(items);
+                    return false;
+                  },
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(8),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 6,
+                      crossAxisSpacing: 6,
+                    ),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final selected = c.selectedIds.contains(item.assetId);
+                      final bytes = c.thumbnailBytes(item.assetId);
+                      return GestureDetector(
+                        onLongPress: () {
+                          setState(() {
+                            _selectMode = true;
+                            _dragAnchorId = item.assetId;
+                          });
+                          c.toggleSelection(item.assetId);
+                        },
+                        onPanUpdate: _selectMode
+                            ? (_) {
+                                // Drag-to-select: select current cell when dragging.
+                                if (_dragAnchorId != null) {
+                                  c.selectRange([item.assetId], selected: true);
+                                }
+                              }
+                            : null,
+                        onTap: () {
+                          if (_selectMode) {
+                            c.toggleSelection(item.assetId);
+                            return;
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BeforeAfterPreviewPage(
+                                scanner: c.scannerGateway,
+                                assetId: item.assetId,
+                                kind: item.header.kind,
+                                preset: c.preset,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              child: bytes == null
+                                  ? const Icon(Icons.image_outlined)
+                                  : Image.memory(bytes, fit: BoxFit.cover),
+                            ),
+                            if (selected)
+                              const Align(
+                                alignment: Alignment.topRight,
+                                child: Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Icon(
+                                    Icons.check_circle,
+                                    color: Colors.lightGreenAccent,
+                                  ),
+                                ),
+                              ),
+                            Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Container(
+                                width: double.infinity,
+                                color: Colors.black54,
+                                padding: const EdgeInsets.all(4),
+                                child: Text(
+                                  formatBytes(item.sizeBytes),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  void _prefetchVisible(List<ScoredMediaItem> items) {
+    final ids = items.take(60).map((e) => e.assetId).toList(growable: false);
+    unawaited(c.ensureThumbnails(ids));
+  }
+
+  String _bucketLabel(AeroShrinkStrings s, BloatBucketId id) {
+    return switch (id) {
+      BloatBucketId.mostBloated => s.bucketMostBloated,
+      BloatBucketId.heavyVideosOver100Mb => s.bucketHeavyVideos,
+      BloatBucketId.rawOr48Mp => s.bucketRaw48,
+      BloatBucketId.motionOrLive => s.bucketMotionLive,
+      BloatBucketId.screenshots => s.bucketScreenshots,
+      BloatBucketId.olderThanSixMonths => s.bucketOlder,
+    };
+  }
+
+  void _openDebug(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EngineDebugScreen(
+          controller: widget.debugController,
+          batchQueueRepository: widget.batchQueueRepository,
+        ),
+      ),
+    );
+  }
+}
+
+class _PermissionPane extends StatelessWidget {
+  const _PermissionPane({
+    required this.title,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String body;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Text(body, textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            FilledButton(onPressed: onAction, child: Text(actionLabel)),
+          ],
+        ),
+      ),
+    );
+  }
+}

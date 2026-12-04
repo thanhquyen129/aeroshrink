@@ -1003,6 +1003,7 @@ class BatchQueueCoordinator(
                                 mediaType = item.mediaType,
                                 compressedTempFile = outputFile,
                                 outputMimeType = result.outputMimeType,
+                                stripPrivacyMetadata = jobRecord.stripPrivacyMetadata,
                             ),
                         )
                         if (!commitOutcome.success || commitOutcome.committedUri.isNullOrBlank()) {

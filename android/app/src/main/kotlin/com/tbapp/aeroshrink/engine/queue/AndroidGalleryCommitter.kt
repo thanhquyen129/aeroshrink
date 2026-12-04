@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import androidx.exifinterface.media.ExifInterface
 import com.tbapp.aeroshrink.bridge.BatchMediaType
 import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.SafetyNetItemMapping
@@ -24,7 +25,11 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 data class OriginalMediaMetadata(
@@ -44,6 +49,7 @@ data class GalleryCommitRequest(
     val mediaType: BatchMediaType,
     val compressedTempFile: File,
     val outputMimeType: String?,
+    val stripPrivacyMetadata: Boolean = false,
 )
 
 data class GalleryCommitOutcome(
@@ -475,7 +481,6 @@ class AndroidGalleryCommitter(
             )
         }
 
-        val expectedSize = tempFile.length()
         val originalMeta = mediaStorePort.queryOriginalMetadata(request.sourceUri, request.mediaType)
 
         // MIME & Extension Lock: derive strictly from actual compressed output, never blindly from original.
@@ -499,6 +504,23 @@ class AndroidGalleryCommitter(
         )
         val effectiveDateModifiedSec = effectiveDateTakenMs / 1000L
 
+        // R03-Q micro-fix: stamp DateTimeOriginal on local temp JPEG BEFORE MediaStore copy
+        // so post-IS_PENDING=0 rescans do not wipe DATE_TAKEN when source lacked EXIF.
+        ensureJpegDateTimeOriginalOnTempFile(
+            tempFile = tempFile,
+            mediaType = request.mediaType,
+            stripPrivacyMetadata = request.stripPrivacyMetadata,
+            outputMimeType = resolvedMimeType,
+            effectiveDateTakenMs = effectiveDateTakenMs,
+        )
+        val bytesAfterExif = tempFile.length()
+        if (bytesAfterExif <= 0L) {
+            return GalleryCommitOutcome(
+                success = false,
+                errorMessage = "Compressed temp became empty after EXIF stamp.",
+            )
+        }
+
         val relativePath = resolveRelativePath(
             originalRelativePath = originalMeta?.relativePath,
             fallbackAlbumName = request.fallbackAlbumName,
@@ -508,7 +530,7 @@ class AndroidGalleryCommitter(
         return if (mediaStorePort.sdkInt >= Build.VERSION_CODES.Q) {
             commitScopedStorageApi29Plus(
                 tempFile = tempFile,
-                expectedSize = expectedSize,
+                expectedSize = bytesAfterExif,
                 mediaType = request.mediaType,
                 displayName = cleanDisplayName,
                 mimeType = resolvedMimeType,
@@ -527,6 +549,74 @@ class AndroidGalleryCommitter(
                 dateTakenMs = effectiveDateTakenMs,
                 dateModifiedSec = effectiveDateModifiedSec,
             )
+        }
+    }
+
+    /**
+     * Writes missing DateTime* EXIF tags on the local aeroshrink_work temp JPEG only.
+     * Never opens ExifInterface on a MediaStore ParcelFileDescriptor (FUSE hazards on API 29–35).
+     */
+    internal fun ensureJpegDateTimeOriginalOnTempFile(
+        tempFile: File,
+        mediaType: BatchMediaType,
+        stripPrivacyMetadata: Boolean,
+        outputMimeType: String,
+        effectiveDateTakenMs: Long,
+    ) {
+        if (mediaType != BatchMediaType.IMAGE) return
+        if (stripPrivacyMetadata) return
+        if (!outputMimeType.equals("image/jpeg", ignoreCase = true)) return
+        if (effectiveDateTakenMs <= 0L) return
+        if (!tempFile.isFile || tempFile.length() <= 0L) return
+        if (!hasJpegStartOfImage(tempFile)) return
+
+        try {
+            val exif = ExifInterface(tempFile.absolutePath)
+            val existing = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+            if (!existing.isNullOrBlank()) return
+
+            val formatted = formatExifDateTime(effectiveDateTakenMs)
+            exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, formatted)
+            exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, formatted)
+            exif.setAttribute(ExifInterface.TAG_DATETIME, formatted)
+            formatExifOffset(effectiveDateTakenMs)?.let { offset ->
+                exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset)
+            }
+            exif.saveAttributes()
+        } catch (_: Throwable) {
+            // Best-effort only: never block gallery commit if EXIF rewrite fails.
+        }
+    }
+
+    private fun hasJpegStartOfImage(file: File): Boolean {
+        return try {
+            FileInputStream(file).use { input ->
+                val b0 = input.read()
+                val b1 = input.read()
+                b0 == 0xFF && b1 == 0xD8
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun formatExifDateTime(epochMs: Long): String {
+        val formatter = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
+        formatter.timeZone = TimeZone.getDefault()
+        return formatter.format(Date(epochMs))
+    }
+
+    private fun formatExifOffset(epochMs: Long): String? {
+        return try {
+            val tz = TimeZone.getDefault()
+            val offsetMs = tz.getOffset(epochMs).toLong()
+            val totalMinutes = TimeUnit.MILLISECONDS.toMinutes(kotlin.math.abs(offsetMs)).toInt()
+            val hours = totalMinutes / 60
+            val minutes = totalMinutes % 60
+            val sign = if (offsetMs >= 0) "+" else "-"
+            String.format(Locale.US, "%s%02d:%02d", sign, hours, minutes)
+        } catch (_: Throwable) {
+            null
         }
     }
 

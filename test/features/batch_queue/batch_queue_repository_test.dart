@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:aeroshrink/app/aeroshrink_app.dart';
 import 'package:aeroshrink/core/contracts/batch_queue_gateway.dart';
 import 'package:aeroshrink/core/generated/batch_queue_api.g.dart';
 import 'package:aeroshrink/features/batch_queue/batch_queue_debug_panel.dart';
 import 'package:aeroshrink/features/batch_queue/batch_queue_repository.dart';
 import 'package:aeroshrink/features/batch_queue/batch_queue_strings.dart';
 import 'package:aeroshrink/features/engine_debug/engine_debug_controller.dart';
+import 'package:aeroshrink/features/engine_debug/engine_debug_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -993,7 +993,7 @@ void main() {
     );
 
     testWidgets(
-      'AeroShrinkApp mounts BatchQueueDebugPanel on EngineDebugScreen when batchQueueRepository is provided',
+      'EngineDebugScreen mounts BatchQueueDebugPanel when batchQueueRepository is provided',
       (tester) async {
         final mediaGateway = FakeMediaEngineGateway();
         final debugController = EngineDebugController(
@@ -1005,9 +1005,11 @@ void main() {
         await batchRepository.initialize();
 
         await tester.pumpWidget(
-          AeroShrinkApp(
-            debugController: debugController,
-            batchQueueRepository: batchRepository,
+          MaterialApp(
+            home: EngineDebugScreen(
+              controller: debugController,
+              batchQueueRepository: batchRepository,
+            ),
           ),
         );
         await tester.pumpAndSettle();

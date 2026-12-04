@@ -1,14 +1,24 @@
 import 'dart:async';
 
-import 'package:aeroshrink/app/aeroshrink_app.dart';
 import 'package:aeroshrink/core/contracts/media_engine_gateway.dart';
 import 'package:aeroshrink/core/generated/media_engine_api.g.dart';
 import 'package:aeroshrink/features/engine_debug/engine_debug_controller.dart';
+import 'package:aeroshrink/features/engine_debug/engine_debug_screen.dart';
 import 'package:aeroshrink/features/engine_debug/engine_debug_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'engine_debug_controller_test.dart';
+
+Widget _wrapDebug(EngineDebugController controller) {
+  return MaterialApp(
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+    ),
+    home: EngineDebugScreen(controller: controller),
+  );
+}
 
 Future<void> _scrollToWidget(
   WidgetTester tester,
@@ -49,12 +59,7 @@ void main() {
     );
     await controller.initialize();
 
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(platformBrightness: Brightness.dark),
-        child: AeroShrinkApp(debugController: controller),
-      ),
-    );
+    await tester.pumpWidget(_wrapDebug(controller));
     await tester.pumpAndSettle();
 
     expect(find.text(EngineDebugStrings.screenTitle), findsOneWidget);
@@ -135,7 +140,7 @@ void main() {
     await controller.initialize();
     await controller.applyManualFilePath('/data/local/tmp/clip_4k60.mp4');
 
-    await tester.pumpWidget(AeroShrinkApp(debugController: controller));
+    await tester.pumpWidget(_wrapDebug(controller));
     await tester.pumpAndSettle();
 
     final listScrollable = find

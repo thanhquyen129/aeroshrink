@@ -47,6 +47,13 @@
 		A10000030000000000000022 /* BatchQueueCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */; };
 		A10000030000000000000023 /* BedsideModeControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000023 /* BedsideModeControllerTests.swift */; };
 		A10000030000000000000024 /* OvernightWindowEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */; };
+		A10000030000000000000025 /* MediaScannerApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000025 /* MediaScannerApi.g.swift */; };
+		A10000030000000000000026 /* MediaScannerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000026 /* MediaScannerBridge.swift */; };
+		A10000030000000000000027 /* PreviewTextureHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000027 /* PreviewTextureHost.swift */; };
+		A10000030000000000000028 /* AssetResourceMetadataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000028 /* AssetResourceMetadataReader.swift */; };
+		A10000030000000000000029 /* PhotoKitHeaderIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000029 /* PhotoKitHeaderIndexer.swift */; };
+		A1000003000000000000002A /* VideoPreviewSampleExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000002A /* VideoPreviewSampleExporter.swift */; };
+		A1000003000000000000002B /* PhotoKitHeaderIndexerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000002B /* PhotoKitHeaderIndexerTests.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -127,6 +134,13 @@
 		A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueCoordinatorTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000023 /* BedsideModeControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BedsideModeControllerTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvernightWindowEvaluatorTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000025 /* MediaScannerApi.g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaScannerApi.g.swift; sourceTree = "<group>"; };
+		A10000010000000000000026 /* MediaScannerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaScannerBridge.swift; sourceTree = "<group>"; };
+		A10000010000000000000027 /* PreviewTextureHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewTextureHost.swift; sourceTree = "<group>"; };
+		A10000010000000000000028 /* AssetResourceMetadataReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetResourceMetadataReader.swift; sourceTree = "<group>"; };
+		A10000010000000000000029 /* PhotoKitHeaderIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoKitHeaderIndexer.swift; sourceTree = "<group>"; };
+		A1000001000000000000002A /* VideoPreviewSampleExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPreviewSampleExporter.swift; sourceTree = "<group>"; };
+		A1000001000000000000002B /* PhotoKitHeaderIndexerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoKitHeaderIndexerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -157,6 +171,7 @@
 				A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */,
 				A10000010000000000000023 /* BedsideModeControllerTests.swift */,
 				A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */,
+				A1000001000000000000002B /* PhotoKitHeaderIndexerTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -169,6 +184,9 @@
 				A10000010000000000000014 /* BatchQueueApi.g.swift */,
 				A10000010000000000000015 /* BatchQueueBridge.swift */,
 				A10000010000000000000016 /* BedsideModeController.swift */,
+				A10000010000000000000025 /* MediaScannerApi.g.swift */,
+				A10000010000000000000026 /* MediaScannerBridge.swift */,
+				A10000010000000000000027 /* PreviewTextureHost.swift */,
 			);
 			path = Bridge;
 			sourceTree = "<group>";
@@ -176,6 +194,7 @@
 		A10000020000000000000002 /* Engine */ = {
 			isa = PBXGroup;
 			children = (
+				A10000020000000000000008 /* Scanner */,
 				A10000020000000000000003 /* Common */,
 				A10000020000000000000004 /* Image */,
 				A10000020000000000000005 /* Metadata */,
@@ -236,6 +255,16 @@
 				A1000001000000000000001F /* OvernightBackgroundTaskManager.swift */,
 			);
 			path = Queue;
+			sourceTree = "<group>";
+		};
+		A10000020000000000000008 /* Scanner */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000028 /* AssetResourceMetadataReader.swift */,
+				A10000010000000000000029 /* PhotoKitHeaderIndexer.swift */,
+				A1000001000000000000002A /* VideoPreviewSampleExporter.swift */,
+			);
+			path = Scanner;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -438,6 +467,7 @@
 				A10000030000000000000022 /* BatchQueueCoordinatorTests.swift in Sources */,
 				A10000030000000000000023 /* BedsideModeControllerTests.swift in Sources */,
 				A10000030000000000000024 /* OvernightWindowEvaluatorTests.swift in Sources */,
+				A1000003000000000000002B /* PhotoKitHeaderIndexerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -470,6 +500,12 @@
 				A1000003000000000000001D /* BatchQueueCoordinator.swift in Sources */,
 				A1000003000000000000001E /* OvernightWindowEvaluator.swift in Sources */,
 				A1000003000000000000001F /* OvernightBackgroundTaskManager.swift in Sources */,
+				A10000030000000000000025 /* MediaScannerApi.g.swift in Sources */,
+				A10000030000000000000026 /* MediaScannerBridge.swift in Sources */,
+				A10000030000000000000027 /* PreviewTextureHost.swift in Sources */,
+				A10000030000000000000028 /* AssetResourceMetadataReader.swift in Sources */,
+				A10000030000000000000029 /* PhotoKitHeaderIndexer.swift in Sources */,
+				A1000003000000000000002A /* VideoPreviewSampleExporter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

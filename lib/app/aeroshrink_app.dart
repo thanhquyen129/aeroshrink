@@ -1,26 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../features/batch_queue/batch_queue_repository.dart';
+import '../features/bloat_radar/bloat_radar_controller.dart';
+import '../features/bloat_radar/bloat_radar_home_page.dart';
 import '../features/engine_debug/engine_debug_controller.dart';
-import '../features/engine_debug/engine_debug_screen.dart';
-import '../features/engine_debug/engine_debug_strings.dart';
+import '../l10n/aeroshrink_strings.dart';
 
 class AeroShrinkApp extends StatelessWidget {
   const AeroShrinkApp({
     required this.debugController,
+    required this.bloatRadarController,
     this.batchQueueRepository,
     super.key,
   });
 
   final EngineDebugController debugController;
+  final BloatRadarController bloatRadarController;
   final BatchQueueRepository? batchQueueRepository;
 
   @override
   Widget build(BuildContext context) {
+    final repo = batchQueueRepository;
     return MaterialApp(
-      title: EngineDebugStrings.appTitle,
+      title: 'AeroShrink',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
+      localizationsDelegates: aeroshrinkLocalizationDelegates,
+      supportedLocales: const [
+        Locale('en'),
+        Locale('vi'),
+      ],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -35,10 +44,13 @@ class AeroShrinkApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: EngineDebugScreen(
-        controller: debugController,
-        batchQueueRepository: batchQueueRepository,
-      ),
+      home: repo == null
+          ? const Scaffold(body: Center(child: Text('Batch queue unavailable')))
+          : BloatRadarHomePage(
+              controller: bloatRadarController,
+              debugController: debugController,
+              batchQueueRepository: repo,
+            ),
     );
   }
 }

@@ -1,8 +1,10 @@
 package com.tbapp.aeroshrink.engine.queue
 
 import android.content.IntentSender
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import androidx.exifinterface.media.ExifInterface
 import com.tbapp.aeroshrink.bridge.BatchMediaType
 import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.SafetyNetItemMapping
@@ -13,6 +15,8 @@ import com.tbapp.aeroshrink.bridge.TrashOutcomeStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -333,5 +338,86 @@ class AndroidGalleryCommitterTest {
             trashRequestChunks.add(mediaUris)
             return dummyIntentSender ?: error("dummyIntentSender not configured")
         }
+    }
+
+    @Test
+    fun ensureJpegDateTimeOriginal_injectsWhenMissingInLibraryMode() {
+        val jpeg = File(tempFolder.root, "missing_exif.jpg")
+        writeSolidJpeg(jpeg)
+        val before = ExifInterface(jpeg.absolutePath)
+            .getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+        assertTrue(before.isNullOrBlank())
+
+        val committer = AndroidGalleryCommitter(
+            mediaStorePort = FakeGalleryPort(sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE),
+            trashHostRegistry = TrashConfirmationHostRegistry(),
+        )
+        val epoch = 1_700_000_123_000L
+        committer.ensureJpegDateTimeOriginalOnTempFile(
+            tempFile = jpeg,
+            mediaType = BatchMediaType.IMAGE,
+            stripPrivacyMetadata = false,
+            outputMimeType = "image/jpeg",
+            effectiveDateTakenMs = epoch,
+        )
+        val after = ExifInterface(jpeg.absolutePath)
+        assertNotNull(after.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
+        assertNotNull(after.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED))
+        assertNotNull(after.getAttribute(ExifInterface.TAG_DATETIME))
+    }
+
+    @Test
+    fun ensureJpegDateTimeOriginal_doesNotOverwriteExisting() {
+        val jpeg = File(tempFolder.root, "has_exif.jpg")
+        writeSolidJpeg(jpeg)
+        val existing = "2020:01:02 03:04:05"
+        ExifInterface(jpeg.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, existing)
+            saveAttributes()
+        }
+
+        val committer = AndroidGalleryCommitter(
+            mediaStorePort = FakeGalleryPort(sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE),
+            trashHostRegistry = TrashConfirmationHostRegistry(),
+        )
+        committer.ensureJpegDateTimeOriginalOnTempFile(
+            tempFile = jpeg,
+            mediaType = BatchMediaType.IMAGE,
+            stripPrivacyMetadata = false,
+            outputMimeType = "image/jpeg",
+            effectiveDateTakenMs = 1_800_000_000_000L,
+        )
+        assertEquals(
+            existing,
+            ExifInterface(jpeg.absolutePath).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+        )
+    }
+
+    @Test
+    fun ensureJpegDateTimeOriginal_skipsWhenPrivacyStripEnabled() {
+        val jpeg = File(tempFolder.root, "privacy.jpg")
+        writeSolidJpeg(jpeg)
+        val committer = AndroidGalleryCommitter(
+            mediaStorePort = FakeGalleryPort(sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE),
+            trashHostRegistry = TrashConfirmationHostRegistry(),
+        )
+        committer.ensureJpegDateTimeOriginalOnTempFile(
+            tempFile = jpeg,
+            mediaType = BatchMediaType.IMAGE,
+            stripPrivacyMetadata = true,
+            outputMimeType = "image/jpeg",
+            effectiveDateTakenMs = 1_700_000_000_000L,
+        )
+        assertNull(
+            ExifInterface(jpeg.absolutePath).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+        )
+    }
+
+    private fun writeSolidJpeg(target: File) {
+        val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        FileOutputStream(target).use { out ->
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out))
+        }
+        bitmap.recycle()
     }
 }

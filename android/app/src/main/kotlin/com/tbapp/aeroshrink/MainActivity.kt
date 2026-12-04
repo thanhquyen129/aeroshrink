@@ -9,6 +9,8 @@ import com.tbapp.aeroshrink.bridge.BatchQueueHostApi
 import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.MediaEngineBridge
 import com.tbapp.aeroshrink.bridge.MediaEngineHostApi
+import com.tbapp.aeroshrink.bridge.MediaScannerBridge
+import com.tbapp.aeroshrink.bridge.MediaScannerHostApi
 import com.tbapp.aeroshrink.bridge.TrashConfirmationHost
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
 import io.flutter.embedding.android.FlutterActivity
@@ -19,6 +21,7 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
 
     private var mediaEngineBridge: MediaEngineBridge? = null
     private var batchQueueBridge: BatchQueueBridge? = null
+    private var mediaScannerBridge: MediaScannerBridge? = null
     private val pendingTrashCallback = AtomicReference<((IntentSenderConfirmationResult) -> Unit)?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,10 +53,24 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
         BatchQueueHostApi.setUp(messenger, queueBridge)
         queueBridge.start()
         batchQueueBridge = queueBridge
+
+        mediaScannerBridge?.dispose()
+        val scannerBridge = MediaScannerBridge(
+            activity = this,
+            container = container,
+            binaryMessenger = messenger,
+            textureRegistry = flutterEngine.renderer,
+        )
+        MediaScannerHostApi.setUp(messenger, scannerBridge)
+        mediaScannerBridge = scannerBridge
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        mediaScannerBridge?.dispose()
+        mediaScannerBridge = null
+        MediaScannerHostApi.setUp(messenger, null)
 
         batchQueueBridge?.dispose()
         batchQueueBridge = null
@@ -118,6 +135,17 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
         }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == MediaScannerBridge.REQUEST_CODE_MEDIA_PERMISSION) {
+            mediaScannerBridge?.attachPermissionResult(grantResults)
+        }
     }
 
     private fun detachTrashHostAndDrainPending() {
