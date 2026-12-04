@@ -239,7 +239,10 @@ final class PhotoKitHeaderIndexer {
         if #available(iOS 9.1, *), asset.mediaSubtypes.contains(.photoScreenshot) {
             return .screenshot
         }
-        if #available(iOS 14.0, *), asset.mediaSubtypes.contains(.photoRaw) {
+        // PHAssetMediaSubtype.photoRaw is not available on all SDKs used by CI;
+        // Apple defines PHAssetMediaSubtypePhotoRaw as (1 << 6).
+        let photoRawBit = PHAssetMediaSubtype(rawValue: 1 << 6)
+        if asset.mediaSubtypes.contains(photoRawBit) {
             return .rawStill
         }
         if asset.mediaType == .image {

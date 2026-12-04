@@ -1,6 +1,7 @@
 import Flutter
 import Foundation
 import Photos
+import PhotosUI
 import UIKit
 
 /// Pigeon HostApi for Smart Discovery / Preview on iOS.
