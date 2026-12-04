@@ -94,20 +94,27 @@ class RecordingScanner implements MediaScannerGateway {
     return headers.where((h) => assetIds.contains(h.assetId)).toList();
   }
 
+  final List<int> lastThumbnailMaxEdges = <int>[];
+
   @override
   Future<List<ThumbnailResult>> loadThumbnails(
     List<ThumbnailRequest> requests,
-  ) async =>
-      requests
-          .map(
-            (r) => ThumbnailResult(
-              assetId: r.assetId,
-              jpegBytes: null,
-              width: 0,
-              height: 0,
-            ),
-          )
-          .toList();
+  ) async {
+    for (final request in requests) {
+      lastThumbnailMaxEdges.add(request.maxEdgePx);
+    }
+    // Return null bytes for commercial flow (grid uses placeholder icon).
+    return requests
+        .map(
+          (r) => ThumbnailResult(
+            assetId: r.assetId,
+            jpegBytes: null,
+            width: 0,
+            height: 0,
+          ),
+        )
+        .toList();
+  }
 
   @override
   Future<PreviewResult> prepareBeforeAfterPreview(PreviewRequest request) async {

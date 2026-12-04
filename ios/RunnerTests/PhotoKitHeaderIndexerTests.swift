@@ -154,4 +154,52 @@ final class PhotoKitHeaderIndexerTests: XCTestCase {
         XCTAssertEqual(meta.isLocallyAvailable, true)
         XCTAssertFalse(reader.networkAccessAllowed)
     }
+
+    func testRawDetectionUsesUniformTypeIdentifiersNotSubtypeBits() {
+        XCTAssertTrue(AssetResourceMetadataReader.isRawImageUTI("public.camera-raw-image"))
+        XCTAssertTrue(AssetResourceMetadataReader.isRawImageUTI("com.adobe.raw-image"))
+        XCTAssertFalse(AssetResourceMetadataReader.isRawImageUTI("public.jpeg"))
+        XCTAssertFalse(AssetResourceMetadataReader.isRawImageUTI("public.heic"))
+
+        let dngResource = FakeResource(
+            originalFilename: "IMG_0001.DNG",
+            uniformTypeIdentifier: "public.jpeg",
+            resourceRole: .photo,
+            values: [:]
+        )
+        XCTAssertTrue(AssetResourceMetadataReader.isRawImageResource(dngResource))
+
+        let fetcher = FakeFetcher(
+            assets: [
+                FakeAsset(
+                    localIdentifier: "raw-1",
+                    mediaType: .image,
+                    mediaSubtypes: [],
+                    pixelWidth: 6000,
+                    pixelHeight: 4000,
+                    duration: 0,
+                    creationDate: Date(),
+                    isFavorite: false,
+                    sourceType: .typeUserLibrary
+                )
+            ],
+            resourcesById: [
+                "raw-1": [
+                    FakeResource(
+                        originalFilename: "IMG_0001.DNG",
+                        uniformTypeIdentifier: "com.adobe.raw-image",
+                        resourceRole: .photo,
+                        values: ["fileSize": 45_000_000, "isLocallyAvailable": true]
+                    )
+                ]
+            ]
+        )
+        let indexer = PhotoKitHeaderIndexer(fetcher: fetcher)
+        _ = indexer.scanHeaders()
+        let phase1 = indexer.fetchChunk(offset: 0, limit: 1)
+        XCTAssertEqual(phase1.first?.kind, .image)
+        let enriched = indexer.enrichHeaderSizes(assetIds: ["raw-1"])
+        XCTAssertEqual(enriched.first?.kind, .rawStill)
+        XCTAssertEqual(enriched.first?.sizeBytes, 45_000_000)
+    }
 }

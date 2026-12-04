@@ -7,12 +7,13 @@ import '../../l10n/aeroshrink_strings.dart';
 import '../batch_queue/batch_queue_repository.dart';
 import '../engine_debug/engine_debug_controller.dart';
 import '../engine_debug/engine_debug_screen.dart';
-import '../preview/before_after_preview_page.dart';
+import '../preview/quick_lightbox_page.dart';
 import '../safety_net/safety_net_history_sheet.dart';
 import '../shrink_flow/completion_page.dart';
 import '../shrink_flow/preset_page.dart';
 import 'bloat_radar_controller.dart';
 import 'bloat_score.dart';
+import 'bloat_sort.dart';
 import 'format_bytes.dart';
 
 class BloatRadarHomePage extends StatefulWidget {
@@ -175,23 +176,58 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: BloatBucketId.values.map((bucket) {
-              final selected = c.activeBucket == bucket;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(_bucketLabel(s, bucket)),
-                  selected: selected,
-                  onSelected: (_) => c.selectBucket(bucket),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: BloatBucketId.values.map((bucket) {
+                    final selected = c.activeBucket == bucket;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(_bucketLabel(s, bucket)),
+                        selected: selected,
+                        onSelected: (_) => c.selectBucket(bucket),
+                      ),
+                    );
+                  }).toList(growable: false),
                 ),
-              );
-            }).toList(growable: false),
-          ),
+              ),
+            ),
+            PopupMenuButton<BloatSortMode>(
+              tooltip: s.sortTooltip,
+              initialValue: c.sortMode,
+              onSelected: c.setSortMode,
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: BloatSortMode.mostBloated,
+                  child: Text(s.sortMostBloated),
+                ),
+                PopupMenuItem(
+                  value: BloatSortMode.sizeLargeToSmall,
+                  child: Text(s.sortSizeLargeToSmall),
+                ),
+                PopupMenuItem(
+                  value: BloatSortMode.sizeSmallToLarge,
+                  child: Text(s.sortSizeSmallToLarge),
+                ),
+                PopupMenuItem(
+                  value: BloatSortMode.dateOldestFirst,
+                  child: Text(s.sortDateOldestFirst),
+                ),
+                PopupMenuItem(
+                  value: BloatSortMode.dateNewestFirst,
+                  child: Text(s.sortDateNewestFirst),
+                ),
+              ],
+              icon: const Icon(Icons.sort),
+            ),
+            const SizedBox(width: 4),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -246,28 +282,12 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
                         },
                         onPanUpdate: _selectMode
                             ? (_) {
-                                // Drag-to-select: select current cell when dragging.
                                 if (_dragAnchorId != null) {
                                   c.selectRange([item.assetId], selected: true);
                                 }
                               }
                             : null,
-                        onTap: () {
-                          if (_selectMode) {
-                            c.toggleSelection(item.assetId);
-                            return;
-                          }
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => BeforeAfterPreviewPage(
-                                scanner: c.scannerGateway,
-                                assetId: item.assetId,
-                                kind: item.header.kind,
-                                preset: c.preset,
-                              ),
-                            ),
-                          );
-                        },
+                        onTap: () => c.toggleSelection(item.assetId),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -278,6 +298,39 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
                               child: bytes == null
                                   ? const Icon(Icons.image_outlined)
                                   : Image.memory(bytes, fit: BoxFit.cover),
+                            ),
+                            Align(
+                              alignment: Alignment.topLeft,
+                              child: IconButton(
+                                tooltip: s.quickPreviewTooltip,
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => QuickLightboxPage(
+                                        controller: c,
+                                        assetId: item.assetId,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.zoom_in,
+                                  color: Colors.white,
+                                  size: 20,
+                                  shadows: [
+                                    Shadow(
+                                      blurRadius: 4,
+                                      color: Colors.black87,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                             if (selected)
                               const Align(

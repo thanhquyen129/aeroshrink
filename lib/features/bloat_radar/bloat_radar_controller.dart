@@ -9,6 +9,7 @@ import '../../core/generated/batch_queue_api.g.dart';
 import '../../core/generated/media_scanner_api.g.dart';
 import '../cloud_bill/cloud_savings_calculator.dart';
 import 'bloat_score.dart';
+import 'bloat_sort.dart';
 import 'scan_batch_mapper.dart';
 
 enum BloatRadarPhase {
@@ -48,9 +49,14 @@ class BloatRadarController extends ChangeNotifier {
   final ListQueue<String> _thumbnailOrder = ListQueue<String>();
   static const int _maxThumbnails = 96;
 
+  /// Downsampled lightbox frames (maxEdge 1440) — cleared when lightbox closes.
+  final Map<String, Uint8List> _lightboxPreviewBytes = <String, Uint8List>{};
+  static const int lightboxMaxEdgePx = 1440;
+
   BloatRadarPhase _phase = BloatRadarPhase.checkingPermission;
   LibraryAccessLevel _accessLevel = LibraryAccessLevel.notDetermined;
   BloatBucketId _activeBucket = BloatBucketId.mostBloated;
+  BloatSortMode _sortMode = BloatSortMode.mostBloated;
   ScanPreviewPreset _preset = ScanPreviewPreset.smartBalance;
   LibraryHeadline _headline =
       const LibraryHeadline(totalBytes: 0, estimatedReclaimableBytes: 0);
@@ -58,6 +64,7 @@ class BloatRadarController extends ChangeNotifier {
   String? _errorMessage;
   BatchJobSnapshot? _activeJob;
   CloudSavingsEstimate? _lastSavings;
+  int? _lastHeaderScanDurationMs;
   bool _disposed = false;
   StreamSubscription<BatchJobSnapshot>? _jobSub;
   StreamSubscription<LibraryAccessLevel>? _accessSub;
@@ -65,19 +72,36 @@ class BloatRadarController extends ChangeNotifier {
   BloatRadarPhase get phase => _phase;
   LibraryAccessLevel get accessLevel => _accessLevel;
   BloatBucketId get activeBucket => _activeBucket;
+  BloatSortMode get sortMode => _sortMode;
   ScanPreviewPreset get preset => _preset;
   LibraryHeadline get headline => _headline;
   double get scanProgress => _scanProgress;
   String? get errorMessage => _errorMessage;
   BatchJobSnapshot? get activeJob => _activeJob;
   CloudSavingsEstimate? get lastSavings => _lastSavings;
+  /// Pure native header-index duration (excludes Flutter cold-start).
+  int? get lastHeaderScanDurationMs => _lastHeaderScanDurationMs;
   Set<String> get selectedIds => Set<String>.unmodifiable(_selectedIds);
   int get selectedCount => _selectedIds.length;
 
-  List<ScoredMediaItem> get visibleItems =>
-      _scoreCalculator.bucket(_scored, _activeBucket);
+  List<ScoredMediaItem> get visibleItems {
+    final bucketed = _scoreCalculator.bucket(_scored, _activeBucket);
+    return sortScoredItems(bucketed, _sortMode);
+  }
 
   Uint8List? thumbnailBytes(String assetId) => _thumbnailLru[assetId];
+
+  Uint8List? lightboxPreviewBytes(String assetId) =>
+      _lightboxPreviewBytes[assetId];
+
+  ScannedMediaHeader? headerFor(String assetId) => _headersById[assetId];
+
+  ScoredMediaItem? scoredItemFor(String assetId) {
+    for (final item in _scored) {
+      if (item.assetId == assetId) return item;
+    }
+    return null;
+  }
 
   Future<void> initialize() async {
     _accessSub = _scanner.accessLevelStream.listen((level) {
@@ -134,6 +158,12 @@ class BloatRadarController extends ChangeNotifier {
 
     try {
       final summary = await _scanner.scanLibraryHeaders();
+      _lastHeaderScanDurationMs = summary.scanDurationMs;
+      // Keep header-scan telemetry separate from app cold-start wall clock.
+      debugPrint(
+        'AeroShrink headerScanDurationMs=${summary.scanDurationMs} '
+        'totalItems=${summary.totalItems}',
+      );
       _accessLevel = summary.accessLevel;
       var offset = 0;
       while (offset < summary.totalItems) {
@@ -195,6 +225,13 @@ class BloatRadarController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// Changes sort order without clearing [selectedIds].
+  void setSortMode(BloatSortMode mode) {
+    if (_sortMode == mode) return;
+    _sortMode = mode;
+    _safeNotify();
+  }
+
   void setPreset(ScanPreviewPreset preset) {
     _preset = preset;
     _safeNotify();
@@ -251,6 +288,29 @@ class BloatRadarController extends ChangeNotifier {
       _putThumbnail(result.assetId, bytes);
     }
     _safeNotify();
+  }
+
+  /// Anti-OOM lightbox frame: single-item downsample at [lightboxMaxEdgePx].
+  Future<Uint8List?> loadLightboxPreview(String assetId) async {
+    final cached = _lightboxPreviewBytes[assetId];
+    if (cached != null) return cached;
+    final results = await _scanner.loadThumbnails([
+      ThumbnailRequest(assetId: assetId, maxEdgePx: lightboxMaxEdgePx),
+    ]);
+    if (results.isEmpty) return null;
+    final bytes = results.first.jpegBytes;
+    if (bytes == null || bytes.isEmpty) return null;
+    _lightboxPreviewBytes[assetId] = bytes;
+    _safeNotify();
+    return bytes;
+  }
+
+  /// Drop lightbox decode caches immediately when the sheet closes.
+  /// Avoids notify during widget dispose teardown (callers may pass [notify]=false).
+  void clearLightboxPreviewCache({bool notify = false}) {
+    if (_lightboxPreviewBytes.isEmpty) return;
+    _lightboxPreviewBytes.clear();
+    if (notify) _safeNotify();
   }
 
   Future<PreviewResult> previewSelected(String assetId) {

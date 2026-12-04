@@ -129,6 +129,30 @@ class AeroShrinkStrings {
   String get before => isVi ? 'Trước' : 'Before';
   String get after => isVi ? 'Sau' : 'After';
   String get closePreview => isVi ? 'Đóng' : 'Close';
+
+  String get sortTooltip => isVi ? 'Sắp xếp' : 'Sort';
+  String get sortMostBloated =>
+      isVi ? 'Béo phì nhất' : 'Most bloated';
+  String get sortSizeLargeToSmall =>
+      isVi ? 'Dung lượng: Lớn → Nhỏ' : 'Size: Large → Small';
+  String get sortSizeSmallToLarge =>
+      isVi ? 'Dung lượng: Nhỏ → Lớn' : 'Size: Small → Large';
+  String get sortDateOldestFirst =>
+      isVi ? 'Ngày chụp: Cũ → Mới' : 'Date: Oldest → Newest';
+  String get sortDateNewestFirst =>
+      isVi ? 'Ngày chụp: Mới → Cũ' : 'Date: Newest → Oldest';
+
+  String get quickPreviewTooltip =>
+      isVi ? 'Xem nhanh' : 'Quick preview';
+  String get selectItem => isVi ? 'Chọn' : 'Select';
+  String get deselectItem => isVi ? 'Bỏ chọn' : 'Deselect';
+  String get compareBeforeAfter =>
+      isVi ? 'So sánh nén Trước/Sau' : 'Compare Before/After';
+  String get lightboxResolution => isVi ? 'Độ phân giải' : 'Resolution';
+  String get lightboxCaptured => isVi ? 'Ngày chụp' : 'Captured';
+  String get lightboxAlbum => isVi ? 'Album' : 'Album';
+  String get lightboxDuration => isVi ? 'Thời lượng' : 'Duration';
+  String get lightboxUnknownDate => isVi ? 'Không rõ' : 'Unknown';
 }
 
 class AeroShrinkStringsDelegate

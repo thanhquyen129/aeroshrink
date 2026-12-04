@@ -83,6 +83,12 @@ final class MediaScannerBridge: NSObject, MediaScannerHostApi, PHPhotoLibraryCha
                     self.progressApi.onScanProgress(progress: progress, itemsIndexed: Int64(count)) { _ in }
                 }
             }
+            // Pure PhotoKit header scan duration — not app cold-start wall clock.
+            NSLog(
+                "AeroShrink headerScanDurationMs=%lld totalItems=%d",
+                summary.scanDurationMs,
+                summary.totalItems
+            )
             let level = (try? self.getLibraryAccessLevel()) ?? .denied
             let pigeon = LibraryScanSummary(
                 totalItems: Int64(summary.totalItems),

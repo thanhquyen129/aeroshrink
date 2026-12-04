@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
@@ -146,6 +147,11 @@ class MediaScannerBridge(
                             onScanProgress(progress, count.toLong())
                         }
                     },
+                )
+                // Pure MediaStore header scan duration — not app cold-start wall clock.
+                Log.i(
+                    TAG,
+                    "headerScanDurationMs=${summary.scanDurationMs} totalItems=${summary.totalItems}",
                 )
                 val level = computeAccessLevel()
                 callback(
@@ -595,6 +601,7 @@ class MediaScannerBridge(
     )
 
     companion object {
+        private const val TAG = "AeroShrinkScanner"
         const val REQUEST_CODE_MEDIA_PERMISSION = 0x5A32
 
         private fun createScanProgressCallback(

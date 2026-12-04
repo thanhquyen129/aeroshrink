@@ -1,5 +1,6 @@
 import Foundation
 import Photos
+import UniformTypeIdentifiers
 
 enum AssetResourceRole: Equatable {
     case photo
@@ -76,6 +77,46 @@ final class AssetResourceMetadataReader: AssetResourceMetadataReading {
             sizeBytes: Self.int64Value(resource.metadataValue(forKey: "fileSize")) ?? 0,
             isLocallyAvailable: Self.boolValue(resource.metadataValue(forKey: "isLocallyAvailable"))
         )
+    }
+
+    /// Canonical RAW detection via UniformTypeIdentifiers (no undocumented subtype bits).
+    static func isRawImageUTI(_ uniformTypeIdentifier: String) -> Bool {
+        let trimmed = uniformTypeIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if trimmed.caseInsensitiveCompare("com.adobe.raw-image") == .orderedSame ||
+            trimmed.caseInsensitiveCompare("public.camera-raw-image") == .orderedSame ||
+            trimmed.lowercased().hasSuffix(".dng") ||
+            trimmed.lowercased().contains("raw-image") {
+            return true
+        }
+        if #available(iOS 14.0, *) {
+            if let type = UTType(trimmed) {
+                if type.conforms(to: .rawImage) { return true }
+                if type.identifier.caseInsensitiveCompare("com.adobe.raw-image") == .orderedSame {
+                    return true
+                }
+            }
+            if let dng = UTType("com.adobe.raw-image"),
+               let type = UTType(trimmed),
+               type.conforms(to: dng) {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func isRawImageResource(_ resource: AssetResourceMetadataReadable) -> Bool {
+        if isRawImageUTI(resource.uniformTypeIdentifier) {
+            return true
+        }
+        let name = resource.originalFilename.lowercased()
+        return name.hasSuffix(".dng")
+            || name.hasSuffix(".cr2")
+            || name.hasSuffix(".cr3")
+            || name.hasSuffix(".nef")
+            || name.hasSuffix(".arw")
+            || name.hasSuffix(".raf")
+            || name.hasSuffix(".rw2")
     }
 
     static func int64Value(_ rawValue: Any?) -> Int64? {

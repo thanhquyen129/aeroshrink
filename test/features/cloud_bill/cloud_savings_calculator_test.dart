@@ -18,4 +18,37 @@ void main() {
     expect(e.annualUsdHigh, greaterThan(e.annualUsdLow));
     expect(e.annualVndHigh, greaterThan(e.annualVndLow));
   });
+
+  test('small savings never format as ~\$0–\$0', () {
+    final e = calc.estimate(3 * 1024 * 1024); // 3 MB
+    expect(e.isMaterial, isFalse);
+    final en = CloudSavingsCalculator.formatDisplayLine(
+      estimate: e,
+      isVi: false,
+      formatVnd: (v) => '$v',
+    );
+    final vi = CloudSavingsCalculator.formatDisplayLine(
+      estimate: e,
+      isVi: true,
+      formatVnd: (v) => '$v',
+    );
+    expect(en.contains('\$0–\$0'), isFalse);
+    expect(en.contains('0–\$0'), isFalse);
+    expect(en.toLowerCase(), contains('under'));
+    expect(en.contains('0.01'), isTrue);
+    expect(vi.contains('\$0–\$0'), isFalse);
+    expect(vi.contains('0.01'), isTrue);
+  });
+
+  test('material savings include USD range without zero-zero noise', () {
+    final e = calc.estimate(200 * 1024 * 1024); // 200 MB
+    expect(e.isMaterial, isTrue);
+    final line = CloudSavingsCalculator.formatDisplayLine(
+      estimate: e,
+      isVi: false,
+      formatVnd: (v) => '${v}V',
+    );
+    expect(line.contains('\$0–\$0'), isFalse);
+    expect(line.toLowerCase(), contains('saves'));
+  });
 }

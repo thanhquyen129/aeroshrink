@@ -6,6 +6,7 @@ import '../../l10n/aeroshrink_strings.dart';
 import '../batch_queue/batch_queue_repository.dart';
 import '../bloat_radar/bloat_radar_controller.dart';
 import '../bloat_radar/format_bytes.dart';
+import '../cloud_bill/cloud_savings_calculator.dart';
 import '../safety_net/safety_net_history_sheet.dart';
 
 class CompletionPage extends StatefulWidget {
@@ -53,12 +54,13 @@ class _CompletionPageState extends State<CompletionPage>
   Widget build(BuildContext context) {
     final s = AeroShrinkStrings.of(context);
     final savings = widget.controller.lastSavings;
-    final vnd = savings == null
-        ? '—'
-        : '${_fmtVnd(savings.annualVndLow)}–${_fmtVnd(savings.annualVndHigh)} VND';
-    final usd = savings == null
-        ? '—'
-        : '\$${savings.annualUsdLow.toStringAsFixed(0)}–\$${savings.annualUsdHigh.toStringAsFixed(0)}';
+    final cloudLine = savings == null
+        ? s.cloudSavings('—', '—')
+        : CloudSavingsCalculator.formatDisplayLine(
+            estimate: savings,
+            isVi: s.isVi,
+            formatVnd: _fmtVnd,
+          );
 
     return Scaffold(
       appBar: AppBar(title: Text(s.completionFreed)),
@@ -79,7 +81,7 @@ class _CompletionPageState extends State<CompletionPage>
             ),
             const SizedBox(height: 16),
             Text(
-              s.cloudSavings(vnd, usd),
+              cloudLine,
               textAlign: TextAlign.center,
             ),
             const Spacer(),

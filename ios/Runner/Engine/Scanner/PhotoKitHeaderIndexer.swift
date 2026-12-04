@@ -201,6 +201,14 @@ final class PhotoKitHeaderIndexer {
                 existing.isCloudOnly = !locallyAvailable || total <= 0
                 existing.displayName = filename
                 existing.mimeType = uti
+                // Promote to RAW when resource UTIs / filenames prove it (Phase-1
+                // never fetches PHAssetResource; Phase-2 may refine kind safely).
+                let isRaw = resources.contains { resource in
+                    AssetResourceMetadataReader.isRawImageResource(resource)
+                } || AssetResourceMetadataReader.isRawImageUTI(uti ?? "")
+                if isRaw, existing.kind == .image || existing.kind == .unknown {
+                    existing.kind = .rawStill
+                }
                 updates[assetId] = existing
             }
         }
@@ -239,12 +247,8 @@ final class PhotoKitHeaderIndexer {
         if #available(iOS 9.1, *), asset.mediaSubtypes.contains(.photoScreenshot) {
             return .screenshot
         }
-        // PHAssetMediaSubtype.photoRaw is not available on all SDKs used by CI;
-        // Apple defines PHAssetMediaSubtypePhotoRaw as (1 << 6).
-        let photoRawBit = PHAssetMediaSubtype(rawValue: 1 << 6)
-        if asset.mediaSubtypes.contains(photoRawBit) {
-            return .rawStill
-        }
+        // RAW is refined in Phase-2 via AssetResourceMetadataReader UTType checks
+        // (Phase-1 must not touch PHAssetResource / XPC).
         if asset.mediaType == .image {
             return .image
         }
