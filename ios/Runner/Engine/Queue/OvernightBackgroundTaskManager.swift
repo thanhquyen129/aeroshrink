@@ -42,7 +42,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
         isRegistered = true
         registrationLock.unlock()
 
-        BGTaskScheduler.shared.register(
+        _ = BGTaskScheduler.shared.register(
             forTaskWithIdentifier: Self.taskIdentifier,
             using: nil
         ) { [weak self] task in

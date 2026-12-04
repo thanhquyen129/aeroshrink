@@ -88,20 +88,25 @@ final class BatchThermalControllerTests: XCTestCase {
         let sleep = RecordingSleepProvider()
 
         let ctrl6 = BatchThermalController(thermalProvider: { thermal.get() }, sleepProvider: sleep, processorCount: 6)
-        XCTAssertEqual(await ctrl6.evaluateAndCooldownIfNeeded(), .proceed(effectiveImageLimit: 3, thermalState: .nominal))
+        let decision6 = await ctrl6.evaluateAndCooldownIfNeeded()
+        XCTAssertEqual(decision6, .proceed(effectiveImageLimit: 3, thermalState: .nominal))
 
         let ctrl8 = BatchThermalController(thermalProvider: { thermal.get() }, sleepProvider: sleep, processorCount: 8)
-        XCTAssertEqual(await ctrl8.evaluateAndCooldownIfNeeded(), .proceed(effectiveImageLimit: 3, thermalState: .nominal))
+        let decision8 = await ctrl8.evaluateAndCooldownIfNeeded()
+        XCTAssertEqual(decision8, .proceed(effectiveImageLimit: 3, thermalState: .nominal))
 
         let ctrl4 = BatchThermalController(thermalProvider: { thermal.get() }, sleepProvider: sleep, processorCount: 4)
-        XCTAssertEqual(await ctrl4.evaluateAndCooldownIfNeeded(), .proceed(effectiveImageLimit: 2, thermalState: .nominal))
+        let decision4 = await ctrl4.evaluateAndCooldownIfNeeded()
+        XCTAssertEqual(decision4, .proceed(effectiveImageLimit: 2, thermalState: .nominal))
 
         let ctrl1 = BatchThermalController(thermalProvider: { thermal.get() }, sleepProvider: sleep, processorCount: 1)
-        XCTAssertEqual(await ctrl1.evaluateAndCooldownIfNeeded(), .proceed(effectiveImageLimit: 1, thermalState: .nominal))
+        let decision1 = await ctrl1.evaluateAndCooldownIfNeeded()
+        XCTAssertEqual(decision1, .proceed(effectiveImageLimit: 1, thermalState: .nominal))
 
         // Fair must throttle to 1 regardless of cores
         thermal.set(.fair)
-        XCTAssertEqual(await ctrl6.evaluateAndCooldownIfNeeded(), .proceed(effectiveImageLimit: 1, thermalState: .fair))
+        let decisionFair = await ctrl6.evaluateAndCooldownIfNeeded()
+        XCTAssertEqual(decisionFair, .proceed(effectiveImageLimit: 1, thermalState: .fair))
         XCTAssertTrue(sleep.sleeps.isEmpty)
     }
 

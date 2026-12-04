@@ -41,10 +41,6 @@ import UIKit
     super.applicationWillTerminate(application)
   }
 
-  deinit {
-    teardownBridges()
-  }
-
   private func teardownBridges() {
     batchQueueBridge?.dispose()
     batchQueueBridge = nil

@@ -12,45 +12,56 @@ protocol ScreenPowerDriver: AnyObject {
     var isIdleTimerDisabled: Bool { get set }
 }
 
+private func runOnMainActorSync<T>(_ operation: @MainActor () -> T) -> T {
+    typealias YesActor = @MainActor () -> T
+    typealias NoActor = () -> T
+    return withoutActuallyEscaping(operation) { (_ fn: @escaping YesActor) -> T in
+        let rawFn = unsafeBitCast(fn, to: NoActor.self)
+        if Thread.isMainThread {
+            return rawFn()
+        }
+        return DispatchQueue.main.sync {
+            rawFn()
+        }
+    }
+}
+
 final class UIDeviceBatteryStateProvider: BatteryStateProviding {
     var isBatteryMonitoringEnabled: Bool {
-        get { UIDevice.current.isBatteryMonitoringEnabled }
-        set { UIDevice.current.isBatteryMonitoringEnabled = newValue }
+        get {
+            runOnMainActorSync { UIDevice.current.isBatteryMonitoringEnabled }
+        }
+        set {
+            runOnMainActorSync { UIDevice.current.isBatteryMonitoringEnabled = newValue }
+        }
     }
 
     var batteryState: UIDevice.BatteryState {
-        UIDevice.current.batteryState
+        runOnMainActorSync { UIDevice.current.batteryState }
     }
 
     var batteryLevel: Float {
-        UIDevice.current.batteryLevel
+        runOnMainActorSync { UIDevice.current.batteryLevel }
     }
 }
 
 final class UIKitScreenPowerDriver: ScreenPowerDriver {
     var brightness: CGFloat {
         get {
-            runOnMainSync { UIScreen.main.brightness }
+            runOnMainActorSync { UIScreen.main.brightness }
         }
         set {
-            runOnMainSync { UIScreen.main.brightness = newValue }
+            runOnMainActorSync { UIScreen.main.brightness = newValue }
         }
     }
 
     var isIdleTimerDisabled: Bool {
         get {
-            runOnMainSync { UIApplication.shared.isIdleTimerDisabled }
+            runOnMainActorSync { UIApplication.shared.isIdleTimerDisabled }
         }
         set {
-            runOnMainSync { UIApplication.shared.isIdleTimerDisabled = newValue }
+            runOnMainActorSync { UIApplication.shared.isIdleTimerDisabled = newValue }
         }
-    }
-
-    private func runOnMainSync<T>(_ work: () -> T) -> T {
-        if Thread.isMainThread {
-            return work()
-        }
-        return DispatchQueue.main.sync(execute: work)
     }
 }
 
