@@ -1,6 +1,8 @@
 # AeroShrink release R8 / ProGuard rules
 -keep class com.tbapp.aeroshrink.bridge.** { *; }
 -keepclassmembers class com.tbapp.aeroshrink.bridge.** { *; }
+-keep class com.tbapp.aeroshrink.engine.queue.OvernightShrinkWorker { *; }
+-keep class com.tbapp.aeroshrink.service.BatchProcessingService { *; }
 -keep class io.flutter.embedding.** { *; }
 -keep class io.flutter.plugin.** { *; }
 

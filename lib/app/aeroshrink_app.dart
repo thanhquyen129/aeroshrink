@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/batch_queue/batch_queue_repository.dart';
 import '../features/engine_debug/engine_debug_controller.dart';
 import '../features/engine_debug/engine_debug_screen.dart';
 import '../features/engine_debug/engine_debug_strings.dart';
@@ -7,10 +8,12 @@ import '../features/engine_debug/engine_debug_strings.dart';
 class AeroShrinkApp extends StatelessWidget {
   const AeroShrinkApp({
     required this.debugController,
+    this.batchQueueRepository,
     super.key,
   });
 
   final EngineDebugController debugController;
+  final BatchQueueRepository? batchQueueRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,10 @@ class AeroShrinkApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: EngineDebugScreen(controller: debugController),
+      home: EngineDebugScreen(
+        controller: debugController,
+        batchQueueRepository: batchQueueRepository,
+      ),
     );
   }
 }

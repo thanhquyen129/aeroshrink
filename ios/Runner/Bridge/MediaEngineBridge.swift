@@ -13,6 +13,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
     private let videoCompressor: HardwareVideoCompressor
     private let videoConcurrencyGate: VideoConcurrencyGate
     private let dispatchToMain: Bool
+    private let ownsSharedResources: Bool
     private let fileManager: FileManager
     private let clockProvider: () -> Date
     private let workerQueue = DispatchQueue(
@@ -23,20 +24,29 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
 
     private let stateLock = NSLock()
     private var cancelledTaskIds = Set<String>()
+    private var activeVideoTaskIds = Set<String>()
     private var isDisposed = false
 
-    convenience init(binaryMessenger: FlutterBinaryMessenger) {
+    convenience init(
+        binaryMessenger: FlutterBinaryMessenger,
+        container: AeroShrinkEngineContainer = .shared
+    ) {
         let progressApi = MediaEngineProgressApi(binaryMessenger: binaryMessenger)
         self.init(
-            storageGuard: StorageGuard(),
-            thermalMonitor: ThermalMonitor(),
+            storageGuard: container.storageGuard,
+            thermalMonitor: container.thermalMonitor,
             onThermalLevelChanged: { level in
                 progressApi.onThermalLevelChanged(level: level) { _ in }
             },
             onProgressChanged: { taskId, progress in
                 progressApi.onProgress(taskId: taskId, progress: progress) { _ in }
             },
-            dispatchToMain: true
+            imageCompressor: container.imageCompressor,
+            imageConcurrencyLimiter: container.imageConcurrencyLimiter,
+            videoCompressor: container.videoCompressor,
+            videoConcurrencyGate: container.videoConcurrencyGate,
+            dispatchToMain: true,
+            ownsSharedResources: false
         )
     }
 
@@ -50,6 +60,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
         videoCompressor: HardwareVideoCompressor? = nil,
         videoConcurrencyGate: VideoConcurrencyGate? = nil,
         dispatchToMain: Bool = false,
+        ownsSharedResources: Bool = true,
         fileManager: FileManager = .default,
         clockProvider: @escaping () -> Date = { Date() }
     ) {
@@ -75,6 +86,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
             fileManager: fileManager
         )
         self.dispatchToMain = dispatchToMain
+        self.ownsSharedResources = ownsSharedResources
         self.fileManager = fileManager
         self.clockProvider = clockProvider
     }
@@ -107,12 +119,22 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
         let shouldDispose = !isDisposed
         isDisposed = true
         cancelledTaskIds.removeAll()
+        let ownedVideos = activeVideoTaskIds
+        activeVideoTaskIds.removeAll()
         stateLock.unlock()
 
         if shouldDispose {
-            videoCompressor.cancelAll()
-            videoConcurrencyGate.reset()
-            thermalMonitor.stopListening()
+            if ownsSharedResources {
+                videoCompressor.cancelAll()
+                videoConcurrencyGate.reset()
+                thermalMonitor.stopListening()
+            } else {
+                // Only cancel direct single-file video encodes started by this UI bridge;
+                // never disrupt shared container locks/monitors used by BatchQueueCoordinator.
+                for taskId in ownedVideos {
+                    videoCompressor.cancel(taskId: taskId)
+                }
+            }
         }
     }
 
@@ -240,11 +262,18 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
                 return
             }
 
+            stateLock.lock()
+            activeVideoTaskIds.insert(request.taskId)
+            stateLock.unlock()
+
             Task { [weak self] in
                 var keepOutput = false
                 defer {
                     gate.release(taskId: request.taskId)
                     if let self = self {
+                        self.stateLock.lock()
+                        self.activeVideoTaskIds.remove(request.taskId)
+                        self.stateLock.unlock()
                         if !keepOutput {
                             _ = try? self.storageGuard.cleanupTaskFiles(taskId: request.taskId)
                         }

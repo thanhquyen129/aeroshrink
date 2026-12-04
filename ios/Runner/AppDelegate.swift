@@ -4,6 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate {
   private var mediaEngineBridge: MediaEngineBridge?
+  private var batchQueueBridge: BatchQueueBridge?
   private weak var bridgeBinaryMessenger: FlutterBinaryMessenger?
 
   override func application(
@@ -12,12 +13,23 @@ import UIKit
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
 
+    // Register BGProcessingTask ("com.tbapp.aeroshrink.overnight") BEFORE returning true
+    let container = AeroShrinkEngineContainer.shared
+    container.overnightTaskManager.registerBackgroundTask()
+
     if let controller = window?.rootViewController as? FlutterViewController {
       let messenger = controller.binaryMessenger
-      let bridge = MediaEngineBridge(binaryMessenger: messenger)
-      MediaEngineHostApiSetup.setUp(binaryMessenger: messenger, api: bridge)
-      bridge.start()
-      mediaEngineBridge = bridge
+
+      let mediaBridge = MediaEngineBridge(binaryMessenger: messenger, container: container)
+      MediaEngineHostApiSetup.setUp(binaryMessenger: messenger, api: mediaBridge)
+      mediaBridge.start()
+      mediaEngineBridge = mediaBridge
+
+      let queueBridge = BatchQueueBridge(binaryMessenger: messenger, container: container)
+      BatchQueueHostApiSetup.setUp(binaryMessenger: messenger, api: queueBridge)
+      queueBridge.start()
+      batchQueueBridge = queueBridge
+
       bridgeBinaryMessenger = messenger
     }
 
@@ -25,18 +37,23 @@ import UIKit
   }
 
   override func applicationWillTerminate(_ application: UIApplication) {
-    teardownMediaEngineBridge()
+    teardownBridges()
     super.applicationWillTerminate(application)
   }
 
   deinit {
-    teardownMediaEngineBridge()
+    teardownBridges()
   }
 
-  private func teardownMediaEngineBridge() {
+  private func teardownBridges() {
+    batchQueueBridge?.dispose()
+    batchQueueBridge = nil
+
     mediaEngineBridge?.dispose()
     mediaEngineBridge = nil
+
     if let messenger = bridgeBinaryMessenger {
+      BatchQueueHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       MediaEngineHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       bridgeBinaryMessenger = nil
     }

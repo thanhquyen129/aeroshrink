@@ -1,0 +1,439 @@
+import Foundation
+import UIKit
+
+protocol BatteryStateProviding: AnyObject {
+    var isBatteryMonitoringEnabled: Bool { get set }
+    var batteryState: UIDevice.BatteryState { get }
+    var batteryLevel: Float { get }
+}
+
+protocol ScreenPowerDriver: AnyObject {
+    var brightness: CGFloat { get set }
+    var isIdleTimerDisabled: Bool { get set }
+}
+
+final class UIDeviceBatteryStateProvider: BatteryStateProviding {
+    var isBatteryMonitoringEnabled: Bool {
+        get { UIDevice.current.isBatteryMonitoringEnabled }
+        set { UIDevice.current.isBatteryMonitoringEnabled = newValue }
+    }
+
+    var batteryState: UIDevice.BatteryState {
+        UIDevice.current.batteryState
+    }
+
+    var batteryLevel: Float {
+        UIDevice.current.batteryLevel
+    }
+}
+
+final class UIKitScreenPowerDriver: ScreenPowerDriver {
+    var brightness: CGFloat {
+        get {
+            runOnMainSync { UIScreen.main.brightness }
+        }
+        set {
+            runOnMainSync { UIScreen.main.brightness = newValue }
+        }
+    }
+
+    var isIdleTimerDisabled: Bool {
+        get {
+            runOnMainSync { UIApplication.shared.isIdleTimerDisabled }
+        }
+        set {
+            runOnMainSync { UIApplication.shared.isIdleTimerDisabled = newValue }
+        }
+    }
+
+    private func runOnMainSync<T>(_ work: () -> T) -> T {
+        if Thread.isMainThread {
+            return work()
+        }
+        return DispatchQueue.main.sync(execute: work)
+    }
+}
+
+/// Manages iOS Bedside Mode exclusively inside `ios/Runner/Bridge/` (never imported by `Engine/`).
+///
+/// Enforces commercial-grade OLED / battery / thermal safety:
+/// - Refuses activation unless externally powered (`batteryState == .charging || .full`).
+/// - Handles iOS Simulator `batteryLevel == -1.0` cleanly without false low-battery triggers.
+/// - Saves original brightness, dims to `0.01`, and sets `isIdleTimerDisabled = true`.
+/// - Immediately restores original brightness and `isIdleTimerDisabled = false` on:
+///   unplug, low battery, thermal `.critical` / `thermalPaused`, `willResignActive`,
+///   `didEnterBackground`, job completion, explicit stop, or `applicationWillTerminate` / `deinit`.
+final class BedsideModeController: @unchecked Sendable {
+    static let dimmedBrightness: CGFloat = 0.01
+    static let defaultMinBatteryPercent: Int64 = 20
+
+    private let batteryProvider: BatteryStateProviding
+    private let screenDriver: ScreenPowerDriver
+    private let thermalLevelProvider: () -> DeviceThermalLevel
+    private let minBatteryPercentProvider: () -> Int64
+    private let notificationCenter: NotificationCenter
+    private let onStatusChanged: (BedsideModeStatus) -> Void
+    private let onControlledPauseRequested: (String, BatchJobStatus, String) -> Void
+
+    private let lock = NSLock()
+    private var isActive = false
+    private var activeJobId: String?
+    private var savedBrightness: CGFloat?
+    private var lastStopReason: String?
+    private var observerTokens: [NSObjectProtocol] = []
+
+    init(
+        batteryProvider: BatteryStateProviding = UIDeviceBatteryStateProvider(),
+        screenDriver: ScreenPowerDriver = UIKitScreenPowerDriver(),
+        thermalLevelProvider: @escaping () -> DeviceThermalLevel = {
+            ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState)
+        },
+        minBatteryPercentProvider: @escaping () -> Int64 = { BedsideModeController.defaultMinBatteryPercent },
+        notificationCenter: NotificationCenter = .default,
+        onStatusChanged: @escaping (BedsideModeStatus) -> Void = { _ in },
+        onControlledPauseRequested: @escaping (String, BatchJobStatus, String) -> Void = { _, _, _ in }
+    ) {
+        self.batteryProvider = batteryProvider
+        self.screenDriver = screenDriver
+        self.thermalLevelProvider = thermalLevelProvider
+        self.minBatteryPercentProvider = minBatteryPercentProvider
+        self.notificationCenter = notificationCenter
+        self.onStatusChanged = onStatusChanged
+        self.onControlledPauseRequested = onControlledPauseRequested
+    }
+
+    deinit {
+        _ = stop(reason: "deinit", pauseActiveJob: false)
+    }
+
+    // MARK: - Public Controls
+
+    @discardableResult
+    func start(jobId: String) -> BedsideModeStatus {
+        batteryProvider.isBatteryMonitoringEnabled = true
+
+        let charging = isCurrentlyCharging()
+        let percent = currentBatteryLevelPercent()
+        let thermal = thermalLevelProvider()
+        let minPercent = max(5, min(95, minBatteryPercentProvider()))
+
+        guard charging else {
+            let status = makeStatusLockedOut(
+                isActive: false,
+                isCharging: false,
+                batteryPercent: percent,
+                thermal: thermal,
+                screenDimmed: false,
+                idleTimerDisabled: false,
+                activeJobId: nil,
+                stopReason: "Connect charger before starting Bedside Mode."
+            )
+            onStatusChanged(status)
+            return status
+        }
+
+        if percent >= 0 && percent < minPercent {
+            let status = makeStatusLockedOut(
+                isActive: false,
+                isCharging: charging,
+                batteryPercent: percent,
+                thermal: thermal,
+                screenDimmed: false,
+                idleTimerDisabled: false,
+                activeJobId: nil,
+                stopReason: "Battery level (\(percent)%) is below minimum threshold (\(minPercent)%)."
+            )
+            onStatusChanged(status)
+            return status
+        }
+
+        if thermal == .critical {
+            let status = makeStatusLockedOut(
+                isActive: false,
+                isCharging: charging,
+                batteryPercent: percent,
+                thermal: thermal,
+                screenDimmed: false,
+                idleTimerDisabled: false,
+                activeJobId: nil,
+                stopReason: "Device thermal state is critical; cannot start Bedside Mode."
+            )
+            onStatusChanged(status)
+            return status
+        }
+
+        // Read initial brightness BEFORE taking lock so background callers never invert
+        // lock order against Main-thread lifecycle notifications (`willResignActive` / `stop`).
+        let initialBrightness = screenDriver.brightness
+
+        lock.lock()
+        let alreadyActive = isActive
+        if !alreadyActive {
+            savedBrightness = initialBrightness
+        }
+        isActive = true
+        activeJobId = jobId
+        lastStopReason = nil
+        installObserversLocked()
+        lock.unlock()
+
+        screenDriver.brightness = Self.dimmedBrightness
+        screenDriver.isIdleTimerDisabled = true
+
+        let status = currentStatus()
+        onStatusChanged(status)
+        return status
+    }
+
+    @discardableResult
+    func stop(reason: String, pauseActiveJob: Bool = false) -> BedsideModeStatus {
+        var restoreBrightness: CGFloat?
+        var jobToPause: String?
+        var wasActive = false
+
+        lock.lock()
+        wasActive = isActive
+        restoreBrightness = savedBrightness
+        jobToPause = activeJobId
+        isActive = false
+        activeJobId = nil
+        savedBrightness = nil
+        lastStopReason = reason
+        removeObserversLocked()
+        lock.unlock()
+
+        if wasActive {
+            if let originalBrightness = restoreBrightness {
+                screenDriver.brightness = originalBrightness
+            }
+            screenDriver.isIdleTimerDisabled = false
+        } else {
+            // Defensive guarantee: ensure idle timer is never left disabled
+            if screenDriver.isIdleTimerDisabled {
+                screenDriver.isIdleTimerDisabled = false
+            }
+        }
+
+        if wasActive && pauseActiveJob, let jobId = jobToPause {
+            let targetStatus: BatchJobStatus = reason.lowercased().contains("thermal") ? .thermalPaused : .paused
+            onControlledPauseRequested(jobId, targetStatus, reason)
+        }
+
+        let status = currentStatus()
+        if wasActive {
+            onStatusChanged(status)
+        }
+        return status
+    }
+
+    func currentStatus() -> BedsideModeStatus {
+        batteryProvider.isBatteryMonitoringEnabled = true
+        lock.lock()
+        let active = isActive
+        let jobId = activeJobId
+        let reason = lastStopReason
+        lock.unlock()
+
+        let charging = isCurrentlyCharging()
+        let percent = currentBatteryLevelPercent()
+        let thermal = BatchContractMapper.toBatchThermalState(thermalLevelProvider())
+
+        return BedsideModeStatus(
+            isActive: active,
+            isCharging: charging,
+            batteryLevelPercent: percent,
+            thermalState: thermal,
+            screenDimmed: active,
+            idleTimerDisabled: active && screenDriver.isIdleTimerDisabled,
+            activeJobId: jobId,
+            stopReason: reason
+        )
+    }
+
+    // MARK: - Coordinator Event Hooks
+
+    func handleThermalPaused(jobId: String, reason: String) {
+        lock.lock()
+        let shouldStop = isActive && (activeJobId == nil || activeJobId == jobId)
+        lock.unlock()
+        if shouldStop {
+            _ = stop(reason: "Thermal guard paused batch: \(reason)", pauseActiveJob: false)
+        }
+    }
+
+    func handleJobSnapshotUpdated(_ snapshot: BatchJobSnapshot) {
+        lock.lock()
+        let matchesActive = isActive && activeJobId == snapshot.jobId
+        lock.unlock()
+        guard matchesActive else { return }
+
+        switch snapshot.status {
+        case .awaitingTrash, .completed:
+            _ = stop(reason: "Batch completed.", pauseActiveJob: false)
+        case .thermalPaused:
+            _ = stop(reason: "Batch paused due to device thermal state.", pauseActiveJob: false)
+        case .paused:
+            _ = stop(reason: snapshot.lastErrorMessage ?? "Batch paused.", pauseActiveJob: false)
+        case .cancelled:
+            _ = stop(reason: "Batch cancelled.", pauseActiveJob: false)
+        case .failed:
+            _ = stop(reason: snapshot.lastErrorMessage ?? "Batch failed.", pauseActiveJob: false)
+        case .queued, .running:
+            break
+        }
+    }
+
+    // MARK: - Notification Observers
+
+    private func installObserversLocked() {
+        removeObserversLocked()
+
+        let batteryStateToken = notificationCenter.addObserver(
+            forName: UIDevice.batteryStateDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.handleBatteryStateChanged()
+        }
+
+        let batteryLevelToken = notificationCenter.addObserver(
+            forName: UIDevice.batteryLevelDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.handleBatteryLevelChanged()
+        }
+
+        let thermalToken = notificationCenter.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.handleThermalNotification()
+        }
+
+        let resignActiveToken = notificationCenter.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.handleAppWillResignActive()
+        }
+
+        let didEnterBackgroundToken = notificationCenter.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.handleAppDidEnterBackground()
+        }
+
+        observerTokens = [
+            batteryStateToken,
+            batteryLevelToken,
+            thermalToken,
+            resignActiveToken,
+            didEnterBackgroundToken,
+        ]
+    }
+
+    private func removeObserversLocked() {
+        for token in observerTokens {
+            notificationCenter.removeObserver(token)
+        }
+        observerTokens.removeAll()
+    }
+
+    private func handleBatteryStateChanged() {
+        guard isModeActive() else { return }
+        if !isCurrentlyCharging() {
+            _ = stop(reason: "Charger unplugged — Bedside Mode stopped safely.", pauseActiveJob: true)
+        }
+    }
+
+    private func handleBatteryLevelChanged() {
+        guard isModeActive() else { return }
+        let percent = currentBatteryLevelPercent()
+        // Explicitly handle iOS Simulator / unknown batteryLevel (< 0) without false stops
+        guard percent >= 0 else { return }
+        let minPercent = max(5, min(95, minBatteryPercentProvider()))
+        if percent < minPercent {
+            _ = stop(
+                reason: "Battery dropped to \(percent)% (below \(minPercent)%) — Bedside Mode stopped.",
+                pauseActiveJob: true
+            )
+        }
+    }
+
+    private func handleThermalNotification() {
+        guard isModeActive() else { return }
+        let level = thermalLevelProvider()
+        if level == .critical {
+            _ = stop(
+                reason: "Device reached critical thermal state — Bedside Mode stopped.",
+                pauseActiveJob: true
+            )
+        }
+    }
+
+    private func handleAppWillResignActive() {
+        guard isModeActive() else { return }
+        _ = stop(
+            reason: "App resigned active — screen brightness and idle timer restored.",
+            pauseActiveJob: false
+        )
+    }
+
+    private func handleAppDidEnterBackground() {
+        guard isModeActive() else { return }
+        _ = stop(
+            reason: "App entered background — screen brightness and idle timer restored.",
+            pauseActiveJob: false
+        )
+    }
+
+    // MARK: - Helpers
+
+    private func isModeActive() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return isActive
+    }
+
+    private func isCurrentlyCharging() -> Bool {
+        let state = batteryProvider.batteryState
+        return state == .charging || state == .full
+    }
+
+    private func currentBatteryLevelPercent() -> Int64 {
+        let raw = batteryProvider.batteryLevel
+        // iOS Simulator & unknown states report -1.0
+        if !raw.isFinite || raw < 0.0 {
+            return -1
+        }
+        let clamped = min(1.0, max(0.0, raw))
+        return Int64((clamped * 100.0).rounded())
+    }
+
+    private func makeStatusLockedOut(
+        isActive: Bool,
+        isCharging: Bool,
+        batteryPercent: Int64,
+        thermal: DeviceThermalLevel,
+        screenDimmed: Bool,
+        idleTimerDisabled: Bool,
+        activeJobId: String?,
+        stopReason: String?
+    ) -> BedsideModeStatus {
+        return BedsideModeStatus(
+            isActive: isActive,
+            isCharging: isCharging,
+            batteryLevelPercent: batteryPercent,
+            thermalState: BatchContractMapper.toBatchThermalState(thermal),
+            screenDimmed: screenDimmed,
+            idleTimerDisabled: idleTimerDisabled,
+            activeJobId: activeJobId,
+            stopReason: stopReason
+        )
+    }
+}

@@ -3,6 +3,7 @@ package com.tbapp.aeroshrink.bridge
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.common.ThermalMonitor
 import com.tbapp.aeroshrink.engine.image.ImageConcurrencyLimiter
@@ -43,6 +44,8 @@ class MediaEngineBridge(
     private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val mainHandler: Handler? = null,
+    private val ownsSharedResources: Boolean = true,
+    private val sharedContainer: AeroShrinkEngineContainer? = null,
 ) : MediaEngineHostApi {
 
     constructor(
@@ -51,6 +54,23 @@ class MediaEngineBridge(
     ) : this(
         appContext = applicationContext.applicationContext,
         binaryMessenger = binaryMessenger,
+    )
+
+    constructor(
+        container: AeroShrinkEngineContainer,
+        binaryMessenger: BinaryMessenger,
+    ) : this(
+        storageGuard = container.storageGuard,
+        thermalMonitor = container.thermalMonitor,
+        onThermalLevelChanged = createProgressThermalCallback(binaryMessenger),
+        onProgressChanged = createProgressUpdateCallback(binaryMessenger),
+        imageCompressor = container.imageCompressor,
+        imageConcurrencyLimiter = container.imageConcurrencyLimiter,
+        videoCompressor = container.videoCompressor,
+        videoConcurrencyGate = container.videoConcurrencyGate,
+        mainHandler = Handler(Looper.getMainLooper()),
+        ownsSharedResources = false,
+        sharedContainer = container,
     )
 
     private constructor(
@@ -75,9 +95,21 @@ class MediaEngineBridge(
     private val cancelledTaskIds = ConcurrentHashMap.newKeySet<String>()
     private val disposed = AtomicBoolean(false)
     private val bridgeScope = CoroutineScope(SupervisorJob() + backgroundDispatcher)
+    private val sharedThermalListener: (DeviceThermalLevel) -> Unit = { level ->
+        if (!disposed.get()) {
+            dispatchToMain {
+                onThermalLevelChanged(level)
+            }
+        }
+    }
 
     fun start() {
         if (disposed.get()) {
+            return
+        }
+        val container = sharedContainer
+        if (container != null) {
+            container.addThermalListener(sharedThermalListener)
             return
         }
         runCatching { storageGuard.sweepOrphanedTempFiles() }
@@ -96,8 +128,11 @@ class MediaEngineBridge(
 
     fun dispose() {
         if (disposed.compareAndSet(false, true)) {
-            thermalMonitor.stopListening()
-            videoCompressor.dispose()
+            sharedContainer?.removeThermalListener(sharedThermalListener)
+            if (ownsSharedResources) {
+                thermalMonitor.stopListening()
+                videoCompressor.dispose()
+            }
             cancelledTaskIds.clear()
             bridgeScope.cancel()
         }

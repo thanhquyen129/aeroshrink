@@ -30,6 +30,23 @@
 		A10000030000000000000011 /* VideoConcurrencyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000011 /* VideoConcurrencyGate.swift */; };
 		A10000030000000000000012 /* VideoBitratePlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000012 /* VideoBitratePlannerTests.swift */; };
 		A10000030000000000000013 /* HardwareVideoCompressorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000013 /* HardwareVideoCompressorTests.swift */; };
+		A10000030000000000000014 /* BatchQueueApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000014 /* BatchQueueApi.g.swift */; };
+		A10000030000000000000015 /* BatchQueueBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000015 /* BatchQueueBridge.swift */; };
+		A10000030000000000000016 /* BedsideModeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000016 /* BedsideModeController.swift */; };
+		A10000030000000000000017 /* AeroShrinkEngineContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000017 /* AeroShrinkEngineContainer.swift */; };
+		A10000030000000000000018 /* BatchContractMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000018 /* BatchContractMapper.swift */; };
+		A10000030000000000000019 /* BatchQueueDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000019 /* BatchQueueDatabase.swift */; };
+		A1000003000000000000001A /* BatchThermalController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001A /* BatchThermalController.swift */; };
+		A1000003000000000000001B /* BatchSlotController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001B /* BatchSlotController.swift */; };
+		A1000003000000000000001C /* IOSGalleryCommitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001C /* IOSGalleryCommitter.swift */; };
+		A1000003000000000000001D /* BatchQueueCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001D /* BatchQueueCoordinator.swift */; };
+		A1000003000000000000001E /* OvernightWindowEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001E /* OvernightWindowEvaluator.swift */; };
+		A1000003000000000000001F /* OvernightBackgroundTaskManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001F /* OvernightBackgroundTaskManager.swift */; };
+		A10000030000000000000020 /* BatchQueueDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000020 /* BatchQueueDatabaseTests.swift */; };
+		A10000030000000000000021 /* BatchThermalControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000021 /* BatchThermalControllerTests.swift */; };
+		A10000030000000000000022 /* BatchQueueCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */; };
+		A10000030000000000000023 /* BedsideModeControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000023 /* BedsideModeControllerTests.swift */; };
+		A10000030000000000000024 /* OvernightWindowEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -93,6 +110,23 @@
 		A10000010000000000000011 /* VideoConcurrencyGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoConcurrencyGate.swift; sourceTree = "<group>"; };
 		A10000010000000000000012 /* VideoBitratePlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoBitratePlannerTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000013 /* HardwareVideoCompressorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareVideoCompressorTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000014 /* BatchQueueApi.g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueApi.g.swift; sourceTree = "<group>"; };
+		A10000010000000000000015 /* BatchQueueBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueBridge.swift; sourceTree = "<group>"; };
+		A10000010000000000000016 /* BedsideModeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BedsideModeController.swift; sourceTree = "<group>"; };
+		A10000010000000000000017 /* AeroShrinkEngineContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AeroShrinkEngineContainer.swift; sourceTree = "<group>"; };
+		A10000010000000000000018 /* BatchContractMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchContractMapper.swift; sourceTree = "<group>"; };
+		A10000010000000000000019 /* BatchQueueDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueDatabase.swift; sourceTree = "<group>"; };
+		A1000001000000000000001A /* BatchThermalController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchThermalController.swift; sourceTree = "<group>"; };
+		A1000001000000000000001B /* BatchSlotController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchSlotController.swift; sourceTree = "<group>"; };
+		A1000001000000000000001C /* IOSGalleryCommitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSGalleryCommitter.swift; sourceTree = "<group>"; };
+		A1000001000000000000001D /* BatchQueueCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueCoordinator.swift; sourceTree = "<group>"; };
+		A1000001000000000000001E /* OvernightWindowEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvernightWindowEvaluator.swift; sourceTree = "<group>"; };
+		A1000001000000000000001F /* OvernightBackgroundTaskManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvernightBackgroundTaskManager.swift; sourceTree = "<group>"; };
+		A10000010000000000000020 /* BatchQueueDatabaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueDatabaseTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000021 /* BatchThermalControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchThermalControllerTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchQueueCoordinatorTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000023 /* BedsideModeControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BedsideModeControllerTests.swift; sourceTree = "<group>"; };
+		A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvernightWindowEvaluatorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +152,11 @@
 				A1000001000000000000000E /* MotionAndLivePhotoExtractorTests.swift */,
 				A10000010000000000000012 /* VideoBitratePlannerTests.swift */,
 				A10000010000000000000013 /* HardwareVideoCompressorTests.swift */,
+				A10000010000000000000020 /* BatchQueueDatabaseTests.swift */,
+				A10000010000000000000021 /* BatchThermalControllerTests.swift */,
+				A10000010000000000000022 /* BatchQueueCoordinatorTests.swift */,
+				A10000010000000000000023 /* BedsideModeControllerTests.swift */,
+				A10000010000000000000024 /* OvernightWindowEvaluatorTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -127,6 +166,9 @@
 			children = (
 				A10000010000000000000001 /* MediaEngineApi.g.swift */,
 				A10000010000000000000002 /* MediaEngineBridge.swift */,
+				A10000010000000000000014 /* BatchQueueApi.g.swift */,
+				A10000010000000000000015 /* BatchQueueBridge.swift */,
+				A10000010000000000000016 /* BedsideModeController.swift */,
 			);
 			path = Bridge;
 			sourceTree = "<group>";
@@ -138,6 +180,7 @@
 				A10000020000000000000004 /* Image */,
 				A10000020000000000000005 /* Metadata */,
 				A10000020000000000000006 /* Video */,
+				A10000020000000000000007 /* Queue */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -147,6 +190,7 @@
 			children = (
 				A10000010000000000000003 /* StorageGuard.swift */,
 				A10000010000000000000004 /* ThermalMonitor.swift */,
+				A10000010000000000000017 /* AeroShrinkEngineContainer.swift */,
 			);
 			path = Common;
 			sourceTree = "<group>";
@@ -177,6 +221,21 @@
 				A10000010000000000000011 /* VideoConcurrencyGate.swift */,
 			);
 			path = Video;
+			sourceTree = "<group>";
+		};
+		A10000020000000000000007 /* Queue */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000018 /* BatchContractMapper.swift */,
+				A10000010000000000000019 /* BatchQueueDatabase.swift */,
+				A1000001000000000000001A /* BatchThermalController.swift */,
+				A1000001000000000000001B /* BatchSlotController.swift */,
+				A1000001000000000000001C /* IOSGalleryCommitter.swift */,
+				A1000001000000000000001D /* BatchQueueCoordinator.swift */,
+				A1000001000000000000001E /* OvernightWindowEvaluator.swift */,
+				A1000001000000000000001F /* OvernightBackgroundTaskManager.swift */,
+			);
+			path = Queue;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -374,6 +433,11 @@
 				A1000003000000000000000E /* MotionAndLivePhotoExtractorTests.swift in Sources */,
 				A10000030000000000000012 /* VideoBitratePlannerTests.swift in Sources */,
 				A10000030000000000000013 /* HardwareVideoCompressorTests.swift in Sources */,
+				A10000030000000000000020 /* BatchQueueDatabaseTests.swift in Sources */,
+				A10000030000000000000021 /* BatchThermalControllerTests.swift in Sources */,
+				A10000030000000000000022 /* BatchQueueCoordinatorTests.swift in Sources */,
+				A10000030000000000000023 /* BedsideModeControllerTests.swift in Sources */,
+				A10000030000000000000024 /* OvernightWindowEvaluatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -394,6 +458,18 @@
 				A1000003000000000000000F /* HardwareVideoCompressor.swift in Sources */,
 				A10000030000000000000010 /* VideoBitratePlanner.swift in Sources */,
 				A10000030000000000000011 /* VideoConcurrencyGate.swift in Sources */,
+				A10000030000000000000014 /* BatchQueueApi.g.swift in Sources */,
+				A10000030000000000000015 /* BatchQueueBridge.swift in Sources */,
+				A10000030000000000000016 /* BedsideModeController.swift in Sources */,
+				A10000030000000000000017 /* AeroShrinkEngineContainer.swift in Sources */,
+				A10000030000000000000018 /* BatchContractMapper.swift in Sources */,
+				A10000030000000000000019 /* BatchQueueDatabase.swift in Sources */,
+				A1000003000000000000001A /* BatchThermalController.swift in Sources */,
+				A1000003000000000000001B /* BatchSlotController.swift in Sources */,
+				A1000003000000000000001C /* IOSGalleryCommitter.swift in Sources */,
+				A1000003000000000000001D /* BatchQueueCoordinator.swift in Sources */,
+				A1000003000000000000001E /* OvernightWindowEvaluator.swift in Sources */,
+				A1000003000000000000001F /* OvernightBackgroundTaskManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

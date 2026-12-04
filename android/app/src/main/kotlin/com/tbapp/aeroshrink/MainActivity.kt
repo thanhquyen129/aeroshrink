@@ -1,29 +1,134 @@
 package com.tbapp.aeroshrink
 
+import android.app.Activity
+import android.content.Intent
+import android.content.IntentSender
+import android.os.Bundle
+import com.tbapp.aeroshrink.bridge.BatchQueueBridge
+import com.tbapp.aeroshrink.bridge.BatchQueueHostApi
+import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.MediaEngineBridge
 import com.tbapp.aeroshrink.bridge.MediaEngineHostApi
+import com.tbapp.aeroshrink.bridge.TrashConfirmationHost
+import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import java.util.concurrent.atomic.AtomicReference
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterActivity(), TrashConfirmationHost {
+
     private var mediaEngineBridge: MediaEngineBridge? = null
+    private var batchQueueBridge: BatchQueueBridge? = null
+    private val pendingTrashCallback = AtomicReference<((IntentSenderConfirmationResult) -> Unit)?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AeroShrinkEngineContainer.getInstance(applicationContext).trashHostRegistry.attach(this)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val container = AeroShrinkEngineContainer.getInstance(applicationContext)
+        container.trashHostRegistry.attach(this)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
         mediaEngineBridge?.dispose()
-        val bridge = MediaEngineBridge(
-            applicationContext = applicationContext,
-            binaryMessenger = flutterEngine.dartExecutor.binaryMessenger,
+        val mediaBridge = MediaEngineBridge(
+            container = container,
+            binaryMessenger = messenger,
         )
-        MediaEngineHostApi.setUp(flutterEngine.dartExecutor.binaryMessenger, bridge)
-        bridge.start()
-        mediaEngineBridge = bridge
+        MediaEngineHostApi.setUp(messenger, mediaBridge)
+        mediaBridge.start()
+        mediaEngineBridge = mediaBridge
+
+        batchQueueBridge?.dispose()
+        val queueBridge = BatchQueueBridge(
+            applicationContext = applicationContext,
+            container = container,
+            binaryMessenger = messenger,
+        )
+        BatchQueueHostApi.setUp(messenger, queueBridge)
+        queueBridge.start()
+        batchQueueBridge = queueBridge
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        batchQueueBridge?.dispose()
+        batchQueueBridge = null
+        BatchQueueHostApi.setUp(messenger, null)
+
         mediaEngineBridge?.dispose()
         mediaEngineBridge = null
-        MediaEngineHostApi.setUp(flutterEngine.dartExecutor.binaryMessenger, null)
+        MediaEngineHostApi.setUp(messenger, null)
+
+        detachTrashHostAndDrainPending()
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        detachTrashHostAndDrainPending()
+        super.onDestroy()
+    }
+
+    override fun launchTrashConfirmation(
+        intentSender: IntentSender,
+        onResult: (IntentSenderConfirmationResult) -> Unit,
+    ) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                onResult(IntentSenderConfirmationResult.UNAVAILABLE_ACTIVITY)
+                return@runOnUiThread
+            }
+            val previous = pendingTrashCallback.getAndSet(onResult)
+            if (previous != null) {
+                previous(IntentSenderConfirmationResult.FAILED)
+            }
+            try {
+                @Suppress("DEPRECATION")
+                startIntentSenderForResult(
+                    intentSender,
+                    REQUEST_CODE_OS_TRASH,
+                    null,
+                    0,
+                    0,
+                    0,
+                )
+            } catch (_: Throwable) {
+                val callback = pendingTrashCallback.getAndSet(null)
+                callback?.invoke(IntentSenderConfirmationResult.FAILED)
+            }
+        }
+    }
+
+    @Deprecated("Required for FlutterActivity (Activity) IntentSender result delivery.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_CODE_OS_TRASH) {
+            val callback = pendingTrashCallback.getAndSet(null)
+            if (callback != null) {
+                val outcome = if (resultCode == Activity.RESULT_OK) {
+                    IntentSenderConfirmationResult.ALLOWED
+                } else {
+                    IntentSenderConfirmationResult.DENIED
+                }
+                callback(outcome)
+            }
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun detachTrashHostAndDrainPending() {
+        runCatching {
+            AeroShrinkEngineContainer.getInstance(applicationContext).trashHostRegistry.detach(this)
+        }
+        val pending = pendingTrashCallback.getAndSet(null)
+        pending?.invoke(IntentSenderConfirmationResult.UNAVAILABLE_ACTIVITY)
+    }
+
+    companion object {
+        private const val REQUEST_CODE_OS_TRASH = 0x5A31
     }
 }

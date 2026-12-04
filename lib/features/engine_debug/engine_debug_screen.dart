@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../core/generated/media_engine_api.g.dart';
+import '../batch_queue/batch_queue_debug_panel.dart';
+import '../batch_queue/batch_queue_repository.dart';
 import 'engine_debug_controller.dart';
 import 'engine_debug_strings.dart';
 
 class EngineDebugScreen extends StatefulWidget {
   const EngineDebugScreen({
     required this.controller,
+    this.batchQueueRepository,
     super.key,
   });
 
   final EngineDebugController controller;
+  final BatchQueueRepository? batchQueueRepository;
 
   @override
   State<EngineDebugScreen> createState() => _EngineDebugScreenState();
@@ -84,6 +88,13 @@ class _EngineDebugScreenState extends State<EngineDebugScreen> {
                     throughputMbPerSec: ctrl.throughputMbPerSec,
                     progressEvents: ctrl.lastProgressUpdateCount,
                     targetAccuracySummary: ctrl.targetAccuracySummary,
+                  ),
+                ],
+                if (widget.batchQueueRepository != null) ...[
+                  const SizedBox(height: 12),
+                  BatchQueueDebugPanel(
+                    repository: widget.batchQueueRepository!,
+                    selectedMediaProvider: () => ctrl.selectedMedia,
                   ),
                 ],
               ],
