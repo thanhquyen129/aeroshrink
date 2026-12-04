@@ -33,7 +33,7 @@ import UIKit
 
       let scannerBridge = MediaScannerBridge(
         binaryMessenger: messenger,
-        textureRegistry: controller.engine.textureRegistry,
+        textureRegistry: controller,
         presenter: controller,
         container: container
       )
