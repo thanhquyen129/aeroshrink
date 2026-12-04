@@ -81,9 +81,15 @@ $ JVM unit XML total
 | Gate | Result |
 | :--- | :--- |
 | Local analyze / Flutter 41 / JVM 83 / APK 14.67 MiB | **PASS** |
-| CI Android + iOS Verify | See post-push Run ID below |
+| CI Android + iOS Verify | **PASS** Run `47390776384` |
 | Hidden-folder policy unchanged | **PASS** |
 | Ready for Prompt 05 (Zero-Trash Share Sheet) | **PENDING Architect OK** |
 
-### CI trail
-*(updated after `gh`/API watch)*
+### CI trail (verbatim)
+| Field | Value |
+| :--- | :--- |
+| Run | https://github.com/thanhquyen129/aeroshrink/actions/runs/47390776384 |
+| HEAD | `b48acb8` |
+| Android Verify | Job `145244026808` → **success** |
+| iOS Verify | Job `145244027494` → **success** |
+| XCTest | `Executed 68 tests, with 0 failures` (includes RAW UTType test) |
