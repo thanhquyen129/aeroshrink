@@ -315,9 +315,9 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         switch commitResult {
         case .failure(let error):
             let nsError = error as NSError
-            if nsError.domain == PHPhotosErrorDomain &&
-                (nsError.code == PHPhotosError.accessRestricted.rawValue ||
-                 nsError.code == PHPhotosError.accessUserDenied.rawValue) {
+            if nsError.domain == PHPhotosError.errorDomain &&
+                (nsError.code == PHPhotosError.Code.accessRestricted.rawValue ||
+                 nsError.code == PHPhotosError.Code.accessUserDenied.rawValue) {
                 return .failed(.permissionDenied, nsError.localizedDescription)
             }
             return .failed(.galleryCommitFailed, nsError.localizedDescription)
@@ -443,8 +443,8 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
                     continuation.resume(returning: .success(()))
                 } else {
                     continuation.resume(returning: .failure(error ?? NSError(
-                        domain: PHPhotosErrorDomain,
-                        code: PHPhotosError.userCancelled.rawValue,
+                        domain: PHPhotosError.errorDomain,
+                        code: PHPhotosError.Code.userCancelled.rawValue,
                         userInfo: [NSLocalizedDescriptionKey: "Photo Library delete request did not succeed."]
                     )))
                 }
@@ -477,7 +477,7 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
 
         case .failure(let error):
             let nsError = error as NSError
-            if nsError.domain == PHPhotosErrorDomain && nsError.code == PHPhotosError.userCancelled.rawValue {
+            if nsError.domain == PHPhotosError.errorDomain && nsError.code == PHPhotosError.Code.userCancelled.rawValue {
                 try? database.upsertSafetyNetHistory(
                     jobId: jobId,
                     trashStatusOverride: .userCancelled,
@@ -495,9 +495,9 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
                     message: "User cancelled moving originals to Recently Deleted."
                 )
             }
-            if nsError.domain == PHPhotosErrorDomain &&
-                (nsError.code == PHPhotosError.accessRestricted.rawValue ||
-                 nsError.code == PHPhotosError.accessUserDenied.rawValue) {
+            if nsError.domain == PHPhotosError.errorDomain &&
+                (nsError.code == PHPhotosError.Code.accessRestricted.rawValue ||
+                 nsError.code == PHPhotosError.Code.accessUserDenied.rawValue) {
                 return TrashOriginalsResult(
                     jobId: jobId,
                     status: .permissionDenied,
@@ -610,9 +610,9 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
 
         let isCloudError =
-            (nsError.domain == PHPhotosErrorDomain && nsError.code == PHPhotosError.networkAccessRequired.rawValue) ||
+            (nsError.domain == PHPhotosError.errorDomain && nsError.code == PHPhotosError.Code.networkAccessRequired.rawValue) ||
             nsError.code == 3164 ||
-            (underlying?.domain == PHPhotosErrorDomain && underlying?.code == PHPhotosError.networkAccessRequired.rawValue) ||
+            (underlying?.domain == PHPhotosError.errorDomain && underlying?.code == PHPhotosError.Code.networkAccessRequired.rawValue) ||
             underlying?.code == 3164 ||
             nsError.domain.lowercased().contains("cloudphotolibrary")
 
@@ -623,9 +623,9 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
             )
         }
 
-        if nsError.domain == PHPhotosErrorDomain &&
-            (nsError.code == PHPhotosError.accessRestricted.rawValue ||
-             nsError.code == PHPhotosError.accessUserDenied.rawValue) {
+        if nsError.domain == PHPhotosError.errorDomain &&
+            (nsError.code == PHPhotosError.Code.accessRestricted.rawValue ||
+             nsError.code == PHPhotosError.Code.accessUserDenied.rawValue) {
             return (.permissionDenied, nsError.localizedDescription)
         }
 
