@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../core/contracts/media_engine_gateway.dart';
@@ -22,9 +24,18 @@ class BatchQueueDebugPanel extends StatefulWidget {
 class _BatchQueueDebugPanelState extends State<BatchQueueDebugPanel> {
   final Set<String> _expandedJobItems = <String>{};
   final Set<String> _expandedSafetyNetMappings = <String>{};
+  final TextEditingController _folderPathController = TextEditingController(
+    text: BatchQueueStrings.defaultStressFolderPath,
+  );
   bool? _overnightEnabledDraft;
   String? _localNotice;
   int _enqueueCounter = 0;
+
+  @override
+  void dispose() {
+    _folderPathController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,12 +54,14 @@ class _BatchQueueDebugPanelState extends State<BatchQueueDebugPanel> {
             _BatchHeaderCard(
               repository: repo,
               hasMediaProvider: widget.selectedMediaProvider != null,
+              folderPathController: _folderPathController,
               localNotice: _localNotice,
               onRecoverAndRefresh: () {
                 setState(() => _localNotice = null);
                 repo.initialize();
               },
               onEnqueueSelected: _handleEnqueueSelected,
+              onEnqueueFolder: _handleEnqueueFolder,
             ),
             const SizedBox(height: 12),
             _BatchJobsCard(
@@ -142,6 +155,101 @@ class _BatchQueueDebugPanelState extends State<BatchQueueDebugPanel> {
     );
   }
 
+  Future<void> _handleEnqueueFolder() async {
+    final folderPath = _folderPathController.text.trim();
+    if (folderPath.isEmpty) {
+      setState(() => _localNotice = BatchQueueStrings.folderMissingError);
+      return;
+    }
+    final dir = Directory(folderPath);
+    List<FileSystemEntity> entries;
+    try {
+      if (!dir.existsSync()) {
+        setState(() => _localNotice = BatchQueueStrings.folderMissingError);
+        return;
+      }
+      entries = dir.listSync(followLinks: false);
+    } on FileSystemException catch (e) {
+      setState(() => _localNotice = '${BatchQueueStrings.folderMissingError} (${e.message})');
+      return;
+    }
+
+    final files = entries.whereType<File>().where((file) {
+      final name = _basename(file.path).toLowerCase();
+      if (name.startsWith('.') || name.contains('_shrunk.')) {
+        return false;
+      }
+      return _isSupportedMediaFile(name);
+    }).toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+    if (files.isEmpty) {
+      setState(() => _localNotice = BatchQueueStrings.folderEmptyError);
+      return;
+    }
+
+    setState(() => _localNotice = null);
+    _enqueueCounter += 1;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final jobId = 'stress_${nowMs}_$_enqueueCounter';
+    final albumName = _basename(folderPath);
+    final items = <BatchItemInput>[];
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      final stat = file.statSync();
+      if (stat.size <= 0) continue;
+      final name = _basename(file.path);
+      items.add(
+        BatchItemInput(
+          itemId: '${jobId}_item_${i + 1}',
+          sourceUri: file.path,
+          displayName: name,
+          mediaType: _inferBatchMediaType(file.path),
+          originalSizeBytes: stat.size,
+          albumName: albumName,
+          creationTimeEpochMs: stat.modified.millisecondsSinceEpoch,
+        ),
+      );
+    }
+
+    if (items.isEmpty) {
+      setState(() => _localNotice = BatchQueueStrings.folderEmptyError);
+      return;
+    }
+
+    await widget.repository.enqueueBatch(
+      EnqueueBatchRequest(
+        jobId: jobId,
+        trigger: BatchJobTrigger.manual,
+        preset: BatchPreset.smartBalance,
+        outputFormat: BatchOutputFormat.autoOptimal,
+        stripPrivacyMetadata: false,
+        autoCommitToGallery: true,
+        items: items,
+      ),
+    );
+  }
+
+  static String _basename(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    final trimmed = normalized.endsWith('/')
+        ? normalized.substring(0, normalized.length - 1)
+        : normalized;
+    final idx = trimmed.lastIndexOf('/');
+    return idx >= 0 ? trimmed.substring(idx + 1) : trimmed;
+  }
+
+  static bool _isSupportedMediaFile(String lowerName) {
+    const exts = <String>[
+      '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif',
+      '.mp4', '.mov', '.m4v', '.mkv', '.3gp', '.webm',
+    ];
+    for (final ext in exts) {
+      if (lowerName.endsWith(ext)) return true;
+    }
+    return false;
+  }
+
   Future<void> _toggleJobItems(String jobId) async {
     if (_expandedJobItems.contains(jobId)) {
       setState(() => _expandedJobItems.remove(jobId));
@@ -176,16 +284,20 @@ class _BatchHeaderCard extends StatelessWidget {
   const _BatchHeaderCard({
     required this.repository,
     required this.hasMediaProvider,
+    required this.folderPathController,
     required this.localNotice,
     required this.onRecoverAndRefresh,
     required this.onEnqueueSelected,
+    required this.onEnqueueFolder,
   });
 
   final BatchQueueRepository repository;
   final bool hasMediaProvider;
+  final TextEditingController folderPathController;
   final String? localNotice;
   final VoidCallback onRecoverAndRefresh;
   final VoidCallback onEnqueueSelected;
+  final VoidCallback onEnqueueFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +353,29 @@ class _BatchHeaderCard extends StatelessWidget {
                     icon: const Icon(Icons.playlist_add, size: 18),
                     label: const Text(BatchQueueStrings.enqueueSelectedButton),
                   ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('batch_folder_path_field'),
+                    controller: folderPathController,
+                    decoration: const InputDecoration(
+                      labelText: BatchQueueStrings.folderPathLabel,
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const Key('batch_enqueue_folder_button'),
+                  onPressed: repository.isLoading ? null : onEnqueueFolder,
+                  icon: const Icon(Icons.folder_copy_outlined, size: 18),
+                  label: const Text(BatchQueueStrings.enqueueFolderButton),
+                ),
               ],
             ),
             if (localNotice != null) ...[

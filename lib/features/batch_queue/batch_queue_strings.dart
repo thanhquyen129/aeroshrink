@@ -9,6 +9,11 @@ abstract final class BatchQueueStrings {
 
   static const String refreshRecoverButton = 'Recover & Refresh';
   static const String enqueueSelectedButton = 'Enqueue Selected File';
+  static const String enqueueFolderButton = 'Enqueue Folder Batch';
+  static const String folderPathLabel = 'Stress Folder Path (Gallery Album)';
+  static const String defaultStressFolderPath = '/storage/emulated/0/DCIM/AeroShrinkStress';
+  static const String folderMissingError = 'Folder does not exist or cannot be read.';
+  static const String folderEmptyError = 'No eligible image/video files found in folder.';
   static const String pauseButton = 'Pause';
   static const String resumeButton = 'Resume';
   static const String cancelButton = 'Cancel';

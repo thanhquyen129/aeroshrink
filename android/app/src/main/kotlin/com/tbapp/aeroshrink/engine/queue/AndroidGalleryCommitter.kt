@@ -124,18 +124,25 @@ class AndroidGalleryMediaStorePort(
         mediaType: BatchMediaType,
     ): OriginalMediaMetadata? {
         val parsedUri = runCatching { Uri.parse(sourceUri) }.getOrNull() ?: return null
-        if (parsedUri.scheme != ContentResolver.SCHEME_CONTENT) {
-            val file = File(sourceUri)
-            if (!file.exists()) return null
-            val lastModMs = file.lastModified().coerceAtLeast(0L)
-            return OriginalMediaMetadata(
-                displayName = file.name,
-                relativePath = null,
-                legacyDirectoryPath = file.parentFile?.absolutePath,
-                dateTakenMs = 0L,
-                dateModifiedSec = lastModMs / 1000L,
-                mimeType = null,
-            )
+        val queryUri: Uri = if (parsedUri.scheme == ContentResolver.SCHEME_CONTENT) {
+            parsedUri
+        } else {
+            val resolvedMediaUri = normalizeToMediaStoreUri(sourceUri, mediaType)
+            if (resolvedMediaUri != null) {
+                resolvedMediaUri
+            } else {
+                val file = File(sourceUri)
+                if (!file.exists()) return null
+                val lastModMs = file.lastModified().coerceAtLeast(0L)
+                return OriginalMediaMetadata(
+                    displayName = file.name,
+                    relativePath = null,
+                    legacyDirectoryPath = file.parentFile?.absolutePath,
+                    dateTakenMs = 0L,
+                    dateModifiedSec = lastModMs / 1000L,
+                    mimeType = null,
+                )
+            }
         }
 
         val projection = mutableListOf(
@@ -157,7 +164,7 @@ class AndroidGalleryMediaStorePort(
         }
 
         return runCatching {
-            resolver.query(parsedUri, projection.toTypedArray(), null, null, null)?.use { cursor ->
+            resolver.query(queryUri, projection.toTypedArray(), null, null, null)?.use { cursor ->
                 if (!cursor.moveToFirst()) return@use null
                 val displayName = cursor.stringOrNull(MediaStore.MediaColumns.DISPLAY_NAME)
                 val dateModifiedSec = cursor.longOrZero(MediaStore.MediaColumns.DATE_MODIFIED)
@@ -352,6 +359,18 @@ class AndroidGalleryMediaStorePort(
     }
 
     private fun lookupMediaUriByFilePath(filePath: String, mediaTypeHint: BatchMediaType?): Uri? {
+        val candidatePaths = linkedSetOf(filePath)
+        runCatching { File(filePath).canonicalPath }.getOrNull()?.let { canonical ->
+            if (canonical.isNotBlank()) {
+                candidatePaths.add(canonical)
+            }
+        }
+        if (filePath.startsWith("/sdcard/")) {
+            candidatePaths.add("/storage/emulated/0/" + filePath.removePrefix("/sdcard/"))
+        } else if (filePath.startsWith("/storage/emulated/0/")) {
+            candidatePaths.add("/sdcard/" + filePath.removePrefix("/storage/emulated/0/"))
+        }
+
         val collections = when (mediaTypeHint) {
             BatchMediaType.VIDEO -> listOf(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             BatchMediaType.IMAGE, BatchMediaType.MOTION_PHOTO -> listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
@@ -360,25 +379,27 @@ class AndroidGalleryMediaStorePort(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
             )
         }
-        for (collection in collections) {
-            val found = runCatching {
-                @Suppress("DEPRECATION")
-                resolver.query(
-                    collection,
-                    arrayOf(MediaStore.MediaColumns._ID),
-                    "${MediaStore.MediaColumns.DATA} = ?",
-                    arrayOf(filePath),
-                    null,
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val id = cursor.getLong(0)
-                        ContentUris.withAppendedId(collection, id)
-                    } else {
-                        null
+        for (candidate in candidatePaths) {
+            for (collection in collections) {
+                val found = runCatching {
+                    @Suppress("DEPRECATION")
+                    resolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        "${MediaStore.MediaColumns.DATA} = ?",
+                        arrayOf(candidate),
+                        null,
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val id = cursor.getLong(0)
+                            ContentUris.withAppendedId(collection, id)
+                        } else {
+                            null
+                        }
                     }
-                }
-            }.getOrNull()
-            if (found != null) return found
+                }.getOrNull()
+                if (found != null) return found
+            }
         }
         return null
     }
