@@ -134,12 +134,10 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         }
 
         let stagedURL: URL
+        let fileHandle: FileHandle
         do {
             stagedURL = try storageGuard.createTempOutputFile(taskId: item.itemId, extension: fetched.fileExt)
-            // PHAssetResourceManager.writeData fails if destination file already exists; remove 0-byte placeholder
-            if fileManager.fileExists(atPath: stagedURL.path) {
-                try fileManager.removeItem(at: stagedURL)
-            }
+            fileHandle = try FileHandle(forWritingTo: stagedURL)
         } catch {
             return .failed(.unknown, "Unable to create PhotoKit staging file: \(error.localizedDescription)")
         }
@@ -149,21 +147,48 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
 
         let writeResult: Result<Void, Error> = await withCheckedContinuation { continuation in
             let resumed = AtomicOnceFlag()
-            let requestId = PHAssetResourceManager.default().writeData(
+            let writeErrorBox = LockedErrorBox()
+            let requestIdBox = LockedRequestIdBox()
+            let requestId = PHAssetResourceManager.default().requestData(
                 for: fetched.resource,
-                toFile: stagedURL,
-                options: options
-            ) { error in
-                guard resumed.tryMark() else { return }
-                if let error = error {
-                    continuation.resume(returning: .failure(error))
-                } else {
-                    continuation.resume(returning: .success(()))
+                options: options,
+                dataReceivedHandler: { chunk in
+                    autoreleasepool {
+                        if writeErrorBox.get() != nil { return }
+                        if isCancelled() || Task.isCancelled {
+                            if let id = requestIdBox.get() {
+                                PHAssetResourceManager.default().cancelDataRequest(id)
+                            }
+                            writeErrorBox.set(CancellationError())
+                            return
+                        }
+                        do {
+                            try fileHandle.write(contentsOf: chunk)
+                        } catch {
+                            if let id = requestIdBox.get() {
+                                PHAssetResourceManager.default().cancelDataRequest(id)
+                            }
+                            writeErrorBox.set(error)
+                        }
+                    }
+                },
+                completionHandler: { error in
+                    try? fileHandle.close()
+                    guard resumed.tryMark() else { return }
+                    if let writeErr = writeErrorBox.get() {
+                        continuation.resume(returning: .failure(writeErr))
+                    } else if let error = error {
+                        continuation.resume(returning: .failure(error))
+                    } else {
+                        continuation.resume(returning: .success(()))
+                    }
                 }
-            }
+            )
+            requestIdBox.set(requestId)
             if isCancelled() || Task.isCancelled {
                 PHAssetResourceManager.default().cancelDataRequest(requestId)
                 if resumed.tryMark() {
+                    try? fileHandle.close()
                     continuation.resume(returning: .failure(CancellationError()))
                 }
             }
@@ -632,6 +657,42 @@ private final class LockedStringBox: @unchecked Sendable {
     }
 
     func get() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
+private final class LockedErrorBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Error?
+
+    func set(_ error: Error) {
+        lock.lock()
+        if value == nil {
+            value = error
+        }
+        lock.unlock()
+    }
+
+    func get() -> Error? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
+private final class LockedRequestIdBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: PHAssetResourceDataRequestID?
+
+    func set(_ requestId: PHAssetResourceDataRequestID) {
+        lock.lock()
+        value = requestId
+        lock.unlock()
+    }
+
+    func get() -> PHAssetResourceDataRequestID? {
         lock.lock()
         defer { lock.unlock() }
         return value

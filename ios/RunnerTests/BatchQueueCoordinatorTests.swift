@@ -602,7 +602,7 @@ final class BatchQueueCoordinatorTests: XCTestCase {
 
         let nowMs: Int64 = 1_750_000_000_000
         for (jobId, initialStatus) in [("ov_paused", BatchJobStatus.paused), ("ov_thermal", BatchJobStatus.thermalPaused)] {
-            _ = try db.insertJobAndItems(
+            _ = try db.enqueueJob(
                 request: EnqueueBatchRequest(
                     jobId: jobId,
                     trigger: .overnight,
