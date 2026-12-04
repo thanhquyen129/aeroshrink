@@ -65,22 +65,41 @@ jobs:
           cache: true
 
       - name: Resolve Flutter packages
-        run: flutter pub get
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "=== STEP: flutter pub get ===" | tee /tmp/ios_verify.log
+          flutter pub get 2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Build iOS simulator (no codesign)
-        run: flutter build ios --simulator --no-codesign
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "=== STEP: flutter build ios --simulator --no-codesign ===" | tee -a /tmp/ios_verify.log
+          flutter build ios --simulator --no-codesign 2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Install CocoaPods dependencies
         working-directory: ios
-        run: pod install
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "=== STEP: pod install ===" | tee -a /tmp/ios_verify.log
+          pod install 2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "=== STEP: select xcode ===" | tee -a /tmp/ios_verify.log
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer 2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Select and boot iOS Simulator
+        shell: bash
         run: |
-          xcodebuild -version
-          xcrun simctl list devices available
+          set -o pipefail
+          echo "=== STEP: select and boot simulator ===" | tee -a /tmp/ios_verify.log
+          xcodebuild -version 2>&1 | tee -a /tmp/ios_verify.log
+          xcrun simctl list devices available 2>&1 | tee -a /tmp/ios_verify.log
           SIM_UDID=$(python3 - <<'PY'
           import json, subprocess, sys
 
@@ -108,16 +127,94 @@ jobs:
           PY
           )
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM_UDID" || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl boot "$SIM_UDID" 2>&1 | tee -a /tmp/ios_verify.log || true
+          xcrun simctl bootstatus "$SIM_UDID" -b 2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Run RunnerTests XCTest suite
-        run: >
-          xcodebuild test
-          -workspace ios/Runner.xcworkspace
-          -scheme Runner
-          -destination "platform=iOS Simulator,id=$SIM_UDID"
-          -only-testing:RunnerTests
-          -parallel-testing-enabled NO
-          -resultBundlePath ios-verify.xcresult
-          CODE_SIGNING_ALLOWED=NO
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "=== STEP: xcodebuild test RunnerTests ===" | tee -a /tmp/ios_verify.log
+          xcodebuild test \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -only-testing:RunnerTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath ios-verify.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a /tmp/ios_verify.log
+
+      - name: Emit iOS diagnostic annotations and summary
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+
+          log_path = pathlib.Path("/tmp/ios_verify.log")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          job_status = os.environ.get("JOB_STATUS", "unknown")
+
+          def escape_prop(text: str) -> str:
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          if not log_path.exists():
+              msg = f"ios_verify.log missing (job.status={job_status})"
+              print(f"::error title=iOS Log Missing::{escape_prop(msg)}")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as f:
+                      f.write(f"## iOS Verify Diagnostics\n\n{msg}\n")
+              raise SystemExit(0)
+
+          lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+          err_re = re.compile(
+              r"(error:|fatal error:|\*\* BUILD FAILED \*\*|\*\* TEST FAILED \*\*|"
+              r"Test Case .* failed|Command .* failed|Undefined symbols|ld: |Exception:)",
+              re.IGNORECASE,
+          )
+          test_re = re.compile(
+              r"(=== STEP:|Test Suite .* (passed|failed)|Executed \d+ tests?|\*\* TEST (SUCCEEDED|FAILED) \*\*)",
+              re.IGNORECASE,
+          )
+
+          error_lines = [ln for ln in lines if err_re.search(ln)][:50]
+          tail_lines = lines[-40:]
+          test_lines = [ln for ln in lines if test_re.search(ln)]
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write(f"## iOS Verify Diagnostics (`job.status={job_status}`)\n\n")
+                  f.write(f"Total log lines: `{len(lines)}`\n\n")
+                  if error_lines:
+                      f.write("### Matching Error Lines (max 50)\n```text\n")
+                      f.write("\n".join(error_lines) + "\n```\n\n")
+                  if test_lines:
+                      f.write("### Step & XCTest Summary\n```text\n")
+                      f.write("\n".join(test_lines[-80:]) + "\n```\n\n")
+                  f.write("### Last 40 Lines of `/tmp/ios_verify.log`\n```text\n")
+                  f.write("\n".join(tail_lines) + "\n```\n")
+
+          def emit_chunks(level: str, title_prefix: str, items: list[str], chunk_size: int = 15, max_chunks: int = 4):
+              for idx in range(0, min(len(items), chunk_size * max_chunks), chunk_size):
+                  chunk = items[idx : idx + chunk_size]
+                  part = (idx // chunk_size) + 1
+                  body = "\n".join(chunk)[:3600]
+                  print(f"::{level} title={title_prefix} #{part}::{escape_prop(body)}")
+
+          if job_status != "success":
+              if error_lines:
+                  emit_chunks("error", "iOS Verify Errors", error_lines, chunk_size=15, max_chunks=4)
+              emit_chunks("error", "iOS Verify Log Tail", tail_lines, chunk_size=20, max_chunks=2)
+          else:
+              emit_chunks("notice", "iOS Verify XCTest Summary", test_lines[-60:], chunk_size=20, max_chunks=3)
+          PY
+
+      - name: Upload iOS verify log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-verify-log
+          path: /tmp/ios_verify.log
+          if-no-files-found: ignore
