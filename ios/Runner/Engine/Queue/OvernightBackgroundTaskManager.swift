@@ -233,7 +233,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
 
     private func scanEligibleOvernightAssets(
         config: OvernightScheduleConfig,
-        isCancelled: () -> Bool
+        isCancelled: @escaping () -> Bool
     ) -> [BatchItemInput] {
         let authStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard authStatus == .authorized || authStatus == .limited else {
