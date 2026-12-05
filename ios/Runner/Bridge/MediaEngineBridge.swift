@@ -453,7 +453,9 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
     }
 
     func checkStoragePreflight(inputFileSizeBytes: Int64) throws -> StorageCheckResult {
-        return storageGuard.checkPreflight(inputFileSizeBytes: inputFileSizeBytes)
+        return EnginePigeonMapper.toPigeon(
+            storageGuard.checkPreflight(inputFileSizeBytes: inputFileSizeBytes)
+        )
     }
 
     func getThermalLevel() throws -> DeviceThermalLevel {

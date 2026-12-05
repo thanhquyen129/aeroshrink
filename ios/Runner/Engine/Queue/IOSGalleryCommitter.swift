@@ -547,21 +547,21 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
     }
 
     /// Integer-safe `2.5x` storage preflight check for PhotoKit staging + output.
-    func checkStagingPreflight25x(inputFileSizeBytes: Int64) -> StorageCheckResult {
+    func checkStagingPreflight25x(inputFileSizeBytes: Int64) -> EngineStorageCheckResult {
         let baseCheck = storageGuard.checkPreflight(inputFileSizeBytes: 0)
         let available = max(0, baseCheck.availableBytes)
         if inputFileSizeBytes < 0 {
-            return StorageCheckResult(hasEnoughSpace: false, availableBytes: available, requiredBytes: 0)
+            return EngineStorageCheckResult(hasEnoughSpace: false, availableBytes: available, requiredBytes: 0)
         }
         let halfFloor = inputFileSizeBytes / 2
         let remainder = inputFileSizeBytes % 2
         if inputFileSizeBytes > (Int64.max - halfFloor - remainder) / 2 {
-            return StorageCheckResult(hasEnoughSpace: false, availableBytes: available, requiredBytes: Int64.max)
+            return EngineStorageCheckResult(hasEnoughSpace: false, availableBytes: available, requiredBytes: Int64.max)
         }
         let thresholdFloor = inputFileSizeBytes * 2 + halfFloor
         let requiredBytes = thresholdFloor + remainder
         let hasEnough = inputFileSizeBytes == 0 ? (available > 0) : (available > thresholdFloor)
-        return StorageCheckResult(
+        return EngineStorageCheckResult(
             hasEnoughSpace: hasEnough,
             availableBytes: available,
             requiredBytes: requiredBytes

@@ -77,12 +77,12 @@ final class StorageGuard {
         self.fileManager = fileManager
     }
 
-    func checkPreflight(inputFileSizeBytes: Int64) -> StorageCheckResult {
+    func checkPreflight(inputFileSizeBytes: Int64) -> EngineStorageCheckResult {
         return autoreleasepool {
             ensureWorkDirectoryIfNeeded()
             let available = max(0, diskSpaceProvider.availableBytes(for: workDirectory))
             if inputFileSizeBytes < 0 {
-                return StorageCheckResult(
+                return EngineStorageCheckResult(
                     hasEnoughSpace: false,
                     availableBytes: available,
                     requiredBytes: 0
@@ -92,7 +92,7 @@ final class StorageGuard {
             let halfFloor = inputFileSizeBytes / 2
             let remainder = inputFileSizeBytes % 2
             if inputFileSizeBytes > Int64.max - halfFloor - remainder {
-                return StorageCheckResult(
+                return EngineStorageCheckResult(
                     hasEnoughSpace: false,
                     availableBytes: available,
                     requiredBytes: Int64.max
@@ -105,7 +105,7 @@ final class StorageGuard {
                 ? (available > 0)
                 : (available > thresholdFloor)
 
-            return StorageCheckResult(
+            return EngineStorageCheckResult(
                 hasEnoughSpace: hasEnoughSpace,
                 availableBytes: available,
                 requiredBytes: requiredBytes

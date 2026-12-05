@@ -40,6 +40,14 @@ enum EnginePigeonMapper {
         }
     }
 
+    static func toPigeon(_ result: EngineStorageCheckResult) -> StorageCheckResult {
+        StorageCheckResult(
+            hasEnoughSpace: result.hasEnoughSpace,
+            availableBytes: result.availableBytes,
+            requiredBytes: result.requiredBytes
+        )
+    }
+
     static func toEngine(_ type: MediaType) -> EngineMediaType {
         switch type {
         case .image: return .image

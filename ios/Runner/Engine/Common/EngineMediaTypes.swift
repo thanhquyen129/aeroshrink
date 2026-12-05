@@ -67,15 +67,22 @@ struct EngineCompressionRequest: Hashable, Sendable {
 }
 
 struct EngineCompressionResult: Hashable, Sendable {
-    var taskId: String
-    var status: EngineCompressionStatus
-    var originalSizeBytes: Int64
-    var compressedSizeBytes: Int64
-    var durationMs: Int64
-    var errorCode: EngineCompressionErrorCode
-    var outputTempPath: String?
-    var outputMimeType: String?
-    var errorMessage: String?
+  var taskId: String
+  var status: EngineCompressionStatus
+  var originalSizeBytes: Int64
+  var compressedSizeBytes: Int64
+  var durationMs: Int64
+  var errorCode: EngineCompressionErrorCode
+  var outputTempPath: String?
+  var outputMimeType: String?
+  var errorMessage: String?
+}
+
+/// Flutter-free storage preflight result (Share Extension–safe).
+struct EngineStorageCheckResult: Hashable, Sendable {
+  var hasEnoughSpace: Bool
+  var availableBytes: Int64
+  var requiredBytes: Int64
 }
 
 enum AeroShrinkAppGroup {
