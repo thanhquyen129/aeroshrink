@@ -53,7 +53,8 @@ final class MediaEngineBridgeTests: XCTestCase {
         var available: Int64 = 10_000
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: StubDiskSpaceProvider { available }
+            diskSpaceProvider: StubDiskSpaceProvider { available },
+            minimumFloorBytes: 0
         )
         let monitor = ThermalMonitor(stateProvider: StubThermalProvider())
         let bridge = MediaEngineBridge(
@@ -111,7 +112,8 @@ final class MediaEngineBridgeTests: XCTestCase {
     func testVideoHardwareEncoderBusyWhenConcurrencyGateHeld() throws {
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 }
+            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 },
+            minimumFloorBytes: 0
         )
         let monitor = ThermalMonitor(stateProvider: StubThermalProvider())
         let gate = VideoConcurrencyGate(thermalLevelProvider: { .nominal })
@@ -144,7 +146,8 @@ final class MediaEngineBridgeTests: XCTestCase {
     func testCancelTaskCleanupAndDisposeStopsThermalUpdates() throws {
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: StubDiskSpaceProvider { 100_000 }
+            diskSpaceProvider: StubDiskSpaceProvider { 100_000 },
+            minimumFloorBytes: 0
         )
         let center = NotificationCenter()
         let tokenObj = NSObject()
@@ -183,7 +186,8 @@ final class MediaEngineBridgeTests: XCTestCase {
     func testSeriousThermalStateReturnsThermalPausedAndThrottled() throws {
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 }
+            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 },
+            minimumFloorBytes: 0
         )
         let monitor = ThermalMonitor(stateProvider: MutableThermalProvider(.serious))
         let bridge = MediaEngineBridge(
@@ -210,7 +214,8 @@ final class MediaEngineBridgeTests: XCTestCase {
     func testActiveCompressionCancelTaskTriggersRaceGuardAndLeavesZeroTempFiles() throws {
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 }
+            diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 },
+            minimumFloorBytes: 0
         )
         let monitor = ThermalMonitor(stateProvider: MutableThermalProvider(.nominal))
         final class BridgeRef: @unchecked Sendable {
