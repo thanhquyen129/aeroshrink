@@ -1,17 +1,15 @@
 import 'package:aeroshrink/app/aeroshrink_app.dart';
 import 'package:aeroshrink/core/contracts/batch_queue_gateway.dart';
-import 'package:aeroshrink/core/contracts/media_engine_gateway.dart';
 import 'package:aeroshrink/core/contracts/media_scanner_gateway.dart';
 import 'package:aeroshrink/core/generated/batch_queue_api.g.dart';
 import 'package:aeroshrink/core/generated/media_scanner_api.g.dart';
 import 'package:aeroshrink/features/batch_queue/batch_queue_repository.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_radar_controller.dart';
-import 'package:aeroshrink/features/engine_debug/engine_debug_controller.dart';
 import 'package:aeroshrink/l10n/aeroshrink_strings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'features/engine_debug/engine_debug_controller_test.dart';
+import 'support/fake_billing_gateway.dart';
 
 class _FakeScannerGateway implements MediaScannerGateway {
   @override
@@ -178,14 +176,10 @@ class _FakeBatchGateway implements BatchQueueGateway {
 
 void main() {
   testWidgets('AeroShrinkApp boots into Bloat Radar home', (tester) async {
-    final gateway = FakeMediaEngineGateway();
-    final debugController = EngineDebugController(
-      gateway: gateway,
-      filePicker: FilePickerAdapter(),
-    );
     final batchGateway = _FakeBatchGateway();
     final repo = BatchQueueRepository(gateway: batchGateway);
     final scanner = _FakeScannerGateway();
+    final money = fakeMonetization();
     final bloat = BloatRadarController(
       scanner: scanner,
       batchQueue: batchGateway,
@@ -193,7 +187,7 @@ void main() {
 
     await tester.pumpWidget(
       AeroShrinkApp(
-        debugController: debugController,
+        monetization: money,
         bloatRadarController: bloat,
         batchQueueRepository: repo,
       ),
@@ -201,10 +195,9 @@ void main() {
     await tester.pump();
     expect(find.text('AeroShrink'), findsOneWidget);
 
-    debugController.dispose();
+    money.dispose();
     bloat.dispose();
     repo.dispose();
-    gateway.dispose();
   });
 
   testWidgets('EN and VI string delegates load', (tester) async {

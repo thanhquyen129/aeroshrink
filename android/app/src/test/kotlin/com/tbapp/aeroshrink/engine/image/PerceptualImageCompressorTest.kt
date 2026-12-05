@@ -97,6 +97,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val inputFile = File(tempFolder.root, "48mp_source.jpg").apply {
             writeBytes(ByteArray(1_500_000))
@@ -174,6 +175,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 10_000_000L },
+            minimumFloorBytes = 0L,
         )
         val inputFile = File(tempFolder.root, "small.jpg").apply {
             writeBytes(ByteArray(50_000))
@@ -244,6 +246,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 50_000_000L },
+            minimumFloorBytes = 0L,
         )
         val inputFile = File(tempFolder.root, "already_compressed.jpg").apply {
             writeBytes(ByteArray(100_000))
@@ -281,6 +284,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 50_000_000L },
+            minimumFloorBytes = 0L,
         )
         val inputFile = File(tempFolder.root, "img.jpg").apply { writeBytes(ByteArray(10_000)) }
 
@@ -331,6 +335,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 50_000_000L },
+            minimumFloorBytes = 0L,
         )
         val plainStatic = File(tempFolder.root, "plain.jpg").apply { writeBytes(ByteArray(5_000)) }
         val encoder = DeterministicImageFrameEncoder()
@@ -361,6 +366,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val input = File(tempFolder.root, "src.png").apply { writeBytes(ByteArray(2_000_000)) }
 
@@ -412,6 +418,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val motion = File(tempFolder.root, "motion.jpg").apply { writeBytes(ByteArray(10_000)) }
         val res = PerceptualImageCompressor(guard, DeterministicImageFrameEncoder()).compress(
@@ -437,6 +444,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 50_000_000L },
+            minimumFloorBytes = 0L,
         )
         val input = File(tempFolder.root, "small_above_floor.jpg").apply { writeBytes(ByteArray(12_000)) }
         val encoder = DeterministicImageFrameEncoder(
@@ -471,6 +479,7 @@ class PerceptualImageCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val input = File(tempFolder.root, "cancel_mid_loop.jpg").apply { writeBytes(ByteArray(4_000_000)) }
         val encoder = DeterministicImageFrameEncoder(width = 4000, height = 3000, bytesPerPixelScale = 0.05)

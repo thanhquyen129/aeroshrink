@@ -41,3 +41,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Release signing secrets (Phase 4). Absent file falls back to debug signing.
+/android/key.properties
+*.jks
+*.keystore

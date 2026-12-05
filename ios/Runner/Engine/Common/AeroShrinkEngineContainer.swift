@@ -22,6 +22,7 @@ final class AeroShrinkEngineContainer: @unchecked Sendable {
     let slotController: BatchSlotController
     let batchCoordinator: BatchQueueCoordinator
     let overnightTaskManager: OvernightBackgroundTaskManager
+    let lifetimeUnlock: LifetimeUnlockGate
 
     init(
         storageGuard: StorageGuard = StorageGuard(),
@@ -91,10 +92,13 @@ final class AeroShrinkEngineContainer: @unchecked Sendable {
         )
         self.batchCoordinator = coordinator
 
+        let unlockGate = LifetimeUnlockGate()
+        self.lifetimeUnlock = unlockGate
         self.overnightTaskManager = OvernightBackgroundTaskManager(
             database: resolvedDatabase,
             coordinator: coordinator,
-            storageGuard: storageGuard
+            storageGuard: storageGuard,
+            lifetimeUnlock: unlockGate
         )
     }
 }

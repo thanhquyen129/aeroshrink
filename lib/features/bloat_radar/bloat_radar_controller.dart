@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import '../../core/contracts/batch_queue_gateway.dart';
 import '../../core/contracts/media_scanner_gateway.dart';
 import '../../core/generated/batch_queue_api.g.dart';
+import '../../core/generated/media_engine_api.g.dart';
 import '../../core/generated/media_scanner_api.g.dart';
 import '../cloud_bill/cloud_savings_calculator.dart';
+import '../monetization/freemium_gate.dart';
 import 'bloat_score.dart';
 import 'bloat_sort.dart';
 import 'scan_batch_mapper.dart';
@@ -30,6 +32,8 @@ class BloatRadarController extends ChangeNotifier {
     BloatScoreCalculator? scoreCalculator,
     CloudSavingsCalculator? cloudCalculator,
     this.chunkSize = 500,
+    this.isLifetimeUnlocked = _locked,
+    this.storagePreflight,
   })  : _scanner = scanner,
         _batchQueue = batchQueue,
         _scoreCalculator = scoreCalculator ?? BloatScoreCalculator(),
@@ -40,6 +44,10 @@ class BloatRadarController extends ChangeNotifier {
   final BloatScoreCalculator _scoreCalculator;
   final CloudSavingsCalculator _cloudCalculator;
   final int chunkSize;
+  final bool Function() isLifetimeUnlocked;
+  final Future<StorageCheckResult> Function(int bytes)? storagePreflight;
+
+  static bool _locked() => false;
 
   final Map<String, ScannedMediaHeader> _headersById =
       <String, ScannedMediaHeader>{};
@@ -257,12 +265,32 @@ class BloatRadarController extends ChangeNotifier {
     _safeNotify();
   }
 
-  void selectAllOver50MbInActiveBucket() {
-    for (final item in visibleItems) {
-      if (item.sizeBytes > BloatScoreCalculator.selectAllMinBytes) {
-        _selectedIds.add(item.assetId);
-      }
+  BulkSelectionResult selectAllOver50MbInActiveBucket() {
+    final matches = visibleItems
+        .where((item) => item.sizeBytes > BloatScoreCalculator.selectAllMinBytes)
+        .toList(growable: false);
+    if (FreemiumGate.bulkSelectionRequiresLifetime(
+      isLifetimeUnlocked: isLifetimeUnlocked(),
+      matchingCount: matches.length,
+    )) {
+      return BulkSelectionResult.lifetimeRequired;
     }
+    for (final item in matches) {
+      _selectedIds.add(item.assetId);
+    }
+    _safeNotify();
+    return BulkSelectionResult.applied;
+  }
+
+  bool get selectionContainsCloudOnly {
+    for (final id in _selectedIds) {
+      if (_headersById[id]?.isCloudOnly == true) return true;
+    }
+    return false;
+  }
+
+  void removeCloudOnlyFromSelection() {
+    _selectedIds.removeWhere((id) => _headersById[id]?.isCloudOnly == true);
     _safeNotify();
   }
 
@@ -345,8 +373,13 @@ class BloatRadarController extends ChangeNotifier {
 
   Future<BatchJobSnapshot?> shrinkSelected({
     bool overnight = false,
+    bool skipCloudOnly = false,
   }) async {
     if (_selectedIds.isEmpty) return null;
+    if (skipCloudOnly) {
+      removeCloudOnlyFromSelection();
+      if (_selectedIds.isEmpty) return null;
+    }
     final byId = <String, ScoredMediaItem>{
       for (final item in _scored) item.assetId: item,
     };
@@ -369,6 +402,28 @@ class BloatRadarController extends ChangeNotifier {
       );
     }
     if (items.isEmpty) return null;
+    final gate = FreemiumGate.evaluateBatch(
+      isLifetimeUnlocked: isLifetimeUnlocked(),
+      fileCount: items.length,
+      requestsOvernight: overnight,
+    );
+    if (!gate.allowed) {
+      throw ShrinkBlocked(gate.reason!);
+    }
+    final probedBytes = FreemiumGate.maxSingleItemSizeBytes(
+      items.map((item) => item.originalSizeBytes),
+    );
+    final preflight = storagePreflight;
+    if (preflight != null) {
+      final check = await preflight(probedBytes);
+      if (!check.hasEnoughSpace) {
+        throw StoragePreflightBlocked(
+          availableBytes: check.availableBytes,
+          requiredBytes: check.requiredBytes,
+          probedBytes: probedBytes,
+        );
+      }
+    }
     return _enqueue(items, overnight: overnight);
   }
 

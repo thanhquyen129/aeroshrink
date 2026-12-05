@@ -12,6 +12,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
     private let database: BatchQueueDatabase
     private let coordinator: BatchQueueCoordinator
     private let storageGuard: StorageGuard
+    private let lifetimeUnlock: LifetimeUnlockGate
     private let clockProvider: @Sendable () -> Date
     private let calendarProvider: @Sendable () -> Calendar
 
@@ -22,12 +23,14 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
         database: BatchQueueDatabase,
         coordinator: BatchQueueCoordinator,
         storageGuard: StorageGuard,
+        lifetimeUnlock: LifetimeUnlockGate = LifetimeUnlockGate(),
         clockProvider: @escaping @Sendable () -> Date = { Date() },
         calendarProvider: @escaping @Sendable () -> Calendar = { .current }
     ) {
         self.database = database
         self.coordinator = coordinator
         self.storageGuard = storageGuard
+        self.lifetimeUnlock = lifetimeUnlock
         self.clockProvider = clockProvider
         self.calendarProvider = calendarProvider
     }
@@ -80,7 +83,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
 
     @discardableResult
     func scheduleProcessingTask(config: OvernightScheduleConfig, forceNextNight: Bool) -> Bool {
-        guard config.enabled else {
+        guard config.enabled, lifetimeUnlock.isUnlocked() else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
             return false
         }
@@ -120,7 +123,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
             return
         }
 
-        guard config.enabled else {
+        guard config.enabled, lifetimeUnlock.isUnlocked() else {
             completionGuard.complete(success: true)
             return
         }

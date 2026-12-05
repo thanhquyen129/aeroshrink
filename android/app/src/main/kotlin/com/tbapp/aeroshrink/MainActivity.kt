@@ -4,8 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.IntentSender
 import android.os.Bundle
+import com.tbapp.aeroshrink.billing.BillingActivityHost
+import com.tbapp.aeroshrink.billing.BillingBridge
 import com.tbapp.aeroshrink.bridge.BatchQueueBridge
 import com.tbapp.aeroshrink.bridge.BatchQueueHostApi
+import com.tbapp.aeroshrink.bridge.BillingHostApi
 import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.MediaEngineBridge
 import com.tbapp.aeroshrink.bridge.MediaEngineHostApi
@@ -23,10 +26,13 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
     private var mediaEngineBridge: MediaEngineBridge? = null
     private var batchQueueBridge: BatchQueueBridge? = null
     private var mediaScannerBridge: MediaScannerBridge? = null
+    private var billingBridge: BillingBridge? = null
+    private val billingActivityHost = BillingActivityHost()
     private val pendingTrashCallback = AtomicReference<((IntentSenderConfirmationResult) -> Unit)?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        billingActivityHost.attach(this)
         val container = AeroShrinkEngineContainer.getInstance(applicationContext)
         container.trashHostRegistry.attach(this)
         ShareTempSweeper.sweep(applicationContext.cacheDir, container.storageGuard)
@@ -34,9 +40,18 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        billingActivityHost.attach(this)
         val container = AeroShrinkEngineContainer.getInstance(applicationContext)
         container.trashHostRegistry.attach(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        billingBridge?.dispose()
+        val billing = BillingBridge(
+            context = applicationContext,
+            activityHost = billingActivityHost,
+        )
+        BillingHostApi.setUp(messenger, billing)
+        billingBridge = billing
 
         mediaEngineBridge?.dispose()
         val mediaBridge = MediaEngineBridge(
@@ -83,11 +98,16 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
         mediaEngineBridge = null
         MediaEngineHostApi.setUp(messenger, null)
 
+        billingBridge?.dispose()
+        billingBridge = null
+        BillingHostApi.setUp(messenger, null)
+
         detachTrashHostAndDrainPending()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
+        billingActivityHost.detach(this)
         detachTrashHostAndDrainPending()
         super.onDestroy()
     }

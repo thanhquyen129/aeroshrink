@@ -207,6 +207,7 @@ class HardwareVideoCompressorTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.newFolder("work_corrupt"),
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val compressor = HardwareVideoCompressor(
             storageGuard = guard,
@@ -407,6 +408,7 @@ class HardwareVideoCompressorTest {
             storageGuard = StorageGuard(
                 workParentDir = tempFolder.newFolder("work_hevc"),
                 diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+                minimumFloorBytes = 0L,
             ),
             thermalMonitor = nominalThermal(),
             transcodeBackend = ScriptedTranscodeBackend { _, _, _ ->

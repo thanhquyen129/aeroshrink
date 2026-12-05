@@ -7,14 +7,13 @@ import 'package:aeroshrink/core/generated/media_scanner_api.g.dart';
 import 'package:aeroshrink/features/batch_queue/batch_queue_repository.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_radar_controller.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_radar_home_page.dart';
-import 'package:aeroshrink/features/engine_debug/engine_debug_controller.dart';
 import 'package:aeroshrink/features/preview/before_after_preview_page.dart';
 import 'package:aeroshrink/features/shrink_flow/preset_page.dart';
 import 'package:aeroshrink/l10n/aeroshrink_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../engine_debug/engine_debug_controller_test.dart';
+import '../../support/fake_billing_gateway.dart';
 
 ScannedMediaHeader _header({
   required String id,
@@ -285,7 +284,6 @@ class RecordingBatchGateway implements BatchQueueGateway {
 
 Widget _wrap({
   required BloatRadarController controller,
-  required EngineDebugController debugController,
   required BatchQueueRepository repo,
   Locale locale = const Locale('en'),
 }) {
@@ -295,8 +293,8 @@ Widget _wrap({
     supportedLocales: const [Locale('en'), Locale('vi')],
     home: BloatRadarHomePage(
       controller: controller,
-      debugController: debugController,
       batchQueueRepository: repo,
+      monetization: fakeMonetization(),
     ),
   );
 }
@@ -309,14 +307,10 @@ void main() {
     );
     final batch = RecordingBatchGateway();
     final controller = BloatRadarController(scanner: scanner, batchQueue: batch);
-    final debug = EngineDebugController(
-      gateway: FakeMediaEngineGateway(),
-      filePicker: FakeDebugFilePicker(),
-    );
     final repo = BatchQueueRepository(gateway: batch);
 
     await tester.pumpWidget(
-      _wrap(controller: controller, debugController: debug, repo: repo),
+      _wrap(controller: controller, repo: repo),
     );
     await controller.initialize();
     await tester.pumpAndSettle();
@@ -327,7 +321,6 @@ void main() {
 
     controller.dispose();
     scanner.dispose();
-    debug.dispose();
     repo.dispose();
   });
 
@@ -338,23 +331,18 @@ void main() {
     );
     final batch = RecordingBatchGateway();
     final controller = BloatRadarController(scanner: scanner, batchQueue: batch);
-    final debug = EngineDebugController(
-      gateway: FakeMediaEngineGateway(),
-      filePicker: FakeDebugFilePicker(),
-    );
     final repo = BatchQueueRepository(gateway: batch);
 
     await tester.pumpWidget(
-      _wrap(controller: controller, debugController: debug, repo: repo),
+      _wrap(controller: controller, repo: repo),
     );
     await controller.initialize();
     await tester.pumpAndSettle();
 
-    expect(find.text('Select more photos'), findsOneWidget);
+    expect(find.text('Manage Selected Photos'), findsOneWidget);
 
     controller.dispose();
     scanner.dispose();
-    debug.dispose();
     repo.dispose();
   });
 
@@ -370,14 +358,10 @@ void main() {
     );
     final batch = RecordingBatchGateway();
     final controller = BloatRadarController(scanner: scanner, batchQueue: batch);
-    final debug = EngineDebugController(
-      gateway: FakeMediaEngineGateway(),
-      filePicker: FakeDebugFilePicker(),
-    );
     final repo = BatchQueueRepository(gateway: batch);
 
     await tester.pumpWidget(
-      _wrap(controller: controller, debugController: debug, repo: repo),
+      _wrap(controller: controller, repo: repo),
     );
     await controller.initialize();
     await tester.pumpAndSettle();
@@ -399,7 +383,6 @@ void main() {
 
     controller.dispose();
     scanner.dispose();
-    debug.dispose();
     repo.dispose();
   });
 
@@ -441,16 +424,11 @@ void main() {
     );
     final batch = RecordingBatchGateway();
     final controller = BloatRadarController(scanner: scanner, batchQueue: batch);
-    final debug = EngineDebugController(
-      gateway: FakeMediaEngineGateway(),
-      filePicker: FakeDebugFilePicker(),
-    );
     final repo = BatchQueueRepository(gateway: batch);
 
     await tester.pumpWidget(
       _wrap(
         controller: controller,
-        debugController: debug,
         repo: repo,
         locale: const Locale('vi'),
       ),
@@ -462,7 +440,6 @@ void main() {
 
     controller.dispose();
     scanner.dispose();
-    debug.dispose();
     repo.dispose();
   });
 }

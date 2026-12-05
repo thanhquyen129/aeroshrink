@@ -3,11 +3,20 @@ import 'package:flutter/material.dart';
 import '../../core/generated/media_scanner_api.g.dart';
 import '../../l10n/aeroshrink_strings.dart';
 import '../bloat_radar/bloat_radar_controller.dart';
+import '../bloat_radar/format_bytes.dart';
+import '../monetization/freemium_gate.dart';
+import '../monetization/lifetime_paywall_page.dart';
+import '../monetization/monetization_controller.dart';
 
 class PresetPage extends StatefulWidget {
-  const PresetPage({required this.controller, super.key});
+  const PresetPage({
+    required this.controller,
+    required this.monetization,
+    super.key,
+  });
 
   final BloatRadarController controller;
+  final MonetizationController monetization;
 
   @override
   State<PresetPage> createState() => _PresetPageState();
@@ -18,10 +27,19 @@ class _PresetPageState extends State<PresetPage> {
   bool _overnight = false;
   bool _busy = false;
 
+  void _openPaywall() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LifetimePaywallPage(controller: widget.monetization),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AeroShrinkStrings.of(context);
     final c = widget.controller;
+    final unlocked = widget.monetization.isLifetimeUnlocked;
     return Scaffold(
       appBar: AppBar(title: Text(s.nextPreset)),
       body: ListView(
@@ -46,22 +64,38 @@ class _PresetPageState extends State<PresetPage> {
             title: Text(s.presetUltraSave),
           ),
           const Divider(),
-          ExpansionTile(
-            initiallyExpanded: _advancedOpen,
-            onExpansionChanged: (open) => setState(() => _advancedOpen = open),
-            title: Text(s.advancedOptions),
-            leading: const Icon(Icons.settings),
-            children: const [
-              ListTile(
-                title: Text('Format / max dimension / mute / target size'),
-                subtitle: Text('Mapped to BatchQueue HostApi fields at enqueue'),
-              ),
-            ],
-          ),
+          if (!unlocked)
+            ListTile(
+              leading: const Icon(Icons.lock),
+              title: Text(s.advancedOptions),
+              subtitle: Text(s.advancedProLocked),
+              onTap: _openPaywall,
+            )
+          else
+            ExpansionTile(
+              initiallyExpanded: _advancedOpen,
+              onExpansionChanged: (open) => setState(() => _advancedOpen = open),
+              title: Text(s.advancedOptions),
+              leading: const Icon(Icons.settings),
+              children: const [
+                ListTile(
+                  title: Text('Format / max dimension / mute / target size'),
+                  subtitle: Text('Mapped to BatchQueue HostApi fields at enqueue'),
+                ),
+              ],
+            ),
           SwitchListTile(
-            value: _overnight,
-            onChanged: (v) => setState(() => _overnight = v),
+            value: unlocked && _overnight,
+            onChanged: (v) {
+              if (!unlocked) {
+                _openPaywall();
+                return;
+              }
+              setState(() => _overnight = v);
+            },
+            secondary: Icon(unlocked ? Icons.lock_open : Icons.lock),
             title: Text(s.overnightToggle),
+            subtitle: Text(unlocked ? s.overnightProUnlocked : s.overnightProLocked),
           ),
           const SizedBox(height: 24),
           FilledButton(
@@ -70,10 +104,39 @@ class _PresetPageState extends State<PresetPage> {
                 : () async {
                     setState(() => _busy = true);
                     try {
-                      await c.shrinkSelected(overnight: _overnight);
+                      await c.shrinkSelected(overnight: unlocked && _overnight);
                       if (context.mounted) {
                         Navigator.of(context).pop();
                       }
+                    } on ShrinkBlocked catch (error) {
+                      if (!context.mounted) return;
+                      final message = error.reason == FreemiumBlockReason.overnight
+                          ? s.overnightProLocked
+                          : s.batchLimitMessage;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(message)),
+                      );
+                      _openPaywall();
+                    } on StoragePreflightBlocked catch (error) {
+                      if (!context.mounted) return;
+                      await showDialog<void>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: Text(s.lowStorageTitle),
+                          content: Text(
+                            s.lowStorageBody(
+                              formatBytes(error.requiredBytes),
+                              formatBytes(error.availableBytes),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: Text(s.closePreview),
+                            ),
+                          ],
+                        ),
+                      );
                     } finally {
                       if (mounted) setState(() => _busy = false);
                     }

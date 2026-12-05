@@ -8,15 +8,14 @@ import 'core/contracts/media_engine_gateway.dart';
 import 'core/contracts/media_scanner_gateway.dart';
 import 'features/batch_queue/batch_queue_repository.dart';
 import 'features/bloat_radar/bloat_radar_controller.dart';
-import 'features/engine_debug/engine_debug_controller.dart';
+import 'features/monetization/billing_gateway.dart';
+import 'features/monetization/monetization_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final gateway = PigeonMediaEngineGateway();
-  final controller = EngineDebugController(
-    gateway: gateway,
-    filePicker: FilePickerAdapter(),
-  );
+  final billing = PigeonBillingGateway();
+  final monetization = MonetizationController(gateway: billing);
+  final engine = PigeonMediaEngineGateway();
   final batchQueueGateway = PigeonBatchQueueGateway();
   final batchQueueRepository = BatchQueueRepository(
     gateway: batchQueueGateway,
@@ -25,13 +24,15 @@ void main() {
   final bloatRadarController = BloatRadarController(
     scanner: scannerGateway,
     batchQueue: batchQueueGateway,
+    isLifetimeUnlocked: () => monetization.isLifetimeUnlocked,
+    storagePreflight: engine.checkStoragePreflight,
   );
-  unawaited(controller.initialize());
+  unawaited(monetization.initialize());
   unawaited(batchQueueRepository.initialize());
   unawaited(bloatRadarController.initialize());
   runApp(
     AeroShrinkApp(
-      debugController: controller,
+      monetization: monetization,
       bloatRadarController: bloatRadarController,
       batchQueueRepository: batchQueueRepository,
     ),

@@ -7,14 +7,13 @@ import 'package:aeroshrink/features/batch_queue/batch_queue_repository.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_radar_controller.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_radar_home_page.dart';
 import 'package:aeroshrink/features/bloat_radar/bloat_sort.dart';
-import 'package:aeroshrink/features/engine_debug/engine_debug_controller.dart';
 import 'package:aeroshrink/features/preview/before_after_preview_page.dart';
 import 'package:aeroshrink/features/preview/quick_lightbox_page.dart';
 import 'package:aeroshrink/l10n/aeroshrink_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../engine_debug/engine_debug_controller_test.dart';
+import '../../support/fake_billing_gateway.dart';
 import 'bloat_radar_commercial_flow_test.dart' show RecordingBatchGateway;
 
 ScannedMediaHeader _header({
@@ -206,10 +205,6 @@ void main() {
     );
     final batch = RecordingBatchGateway();
     final controller = BloatRadarController(scanner: scanner, batchQueue: batch);
-    final debug = EngineDebugController(
-      gateway: FakeMediaEngineGateway(),
-      filePicker: FakeDebugFilePicker(),
-    );
     final repo = BatchQueueRepository(gateway: batch);
 
     await tester.pumpWidget(
@@ -218,8 +213,8 @@ void main() {
         supportedLocales: const [Locale('en'), Locale('vi')],
         home: BloatRadarHomePage(
           controller: controller,
-          debugController: debug,
           batchQueueRepository: repo,
+          monetization: fakeMonetization(),
         ),
       ),
     );
@@ -250,7 +245,6 @@ void main() {
 
     controller.dispose();
     scanner.dispose();
-    debug.dispose();
     repo.dispose();
   });
 }

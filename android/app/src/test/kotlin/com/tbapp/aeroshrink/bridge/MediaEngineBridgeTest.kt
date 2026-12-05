@@ -50,6 +50,7 @@ class MediaEngineBridgeTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { availableBytes },
+            minimumFloorBytes = 0L,
         )
         val thermal = nominalThermal()
         val bridge = MediaEngineBridge(
@@ -269,6 +270,7 @@ class MediaEngineBridgeTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 1_000_000L },
+            minimumFloorBytes = 0L,
         )
         val thermal = nominalThermal()
         lateinit var bridge: MediaEngineBridge
@@ -316,6 +318,7 @@ class MediaEngineBridgeTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000L },
+            minimumFloorBytes = 0L,
         )
         val thermal = ThermalMonitor(
             object : ThermalStatusSource {

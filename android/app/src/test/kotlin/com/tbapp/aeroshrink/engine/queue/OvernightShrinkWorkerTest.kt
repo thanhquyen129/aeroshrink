@@ -144,8 +144,8 @@ class OvernightShrinkWorkerTest {
         assertEquals(TimeUnit.HOURS.toMillis(3), request.workSpec.initialDelay)
 
         // Schedule twice -> ExistingWorkPolicy.REPLACE keeps strictly 1 unique work entry.
-        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone)
-        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone)
+        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone, isLifetimeUnlocked = true)
+        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone, isLifetimeUnlocked = true)
 
         val workManager = WorkManager.getInstance(context)
         val infos = workManager.getWorkInfosForUniqueWork(OvernightWorkScheduler.UNIQUE_WORK_NAME).get()
@@ -156,6 +156,30 @@ class OvernightShrinkWorkerTest {
         OvernightWorkScheduler.cancel(context)
         val afterCancel = workManager.getWorkInfosForUniqueWork(OvernightWorkScheduler.UNIQUE_WORK_NAME).get()
         assertTrue(afterCancel.all { it.state == WorkInfo.State.CANCELLED })
+    }
+
+    @Test
+    fun overnightWorkScheduler_refusesToScheduleWhenLifetimeLocked() {
+        val zone = ZoneId.of("UTC")
+        val nowMs = LocalDate.of(2026, 12, 4).atTime(LocalTime.of(20, 0)).atZone(zone).toInstant().toEpochMilli()
+        val cfg = OvernightScheduleConfig(
+            enabled = true,
+            windowStartHour = 23L,
+            windowStartMinute = 0L,
+            windowEndHour = 6L,
+            windowEndMinute = 0L,
+            minMediaAgeMonths = 3L,
+            preset = BatchPreset.SMART_BALANCE,
+            outputFormat = BatchOutputFormat.AUTO_OPTIMAL,
+            maxFilesPerNight = 200L,
+            minBatteryPercent = 20L,
+        )
+        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone, isLifetimeUnlocked = true)
+        OvernightWorkScheduler.scheduleNext(context, cfg, nowMs, zone, isLifetimeUnlocked = false)
+        val infos = WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(OvernightWorkScheduler.UNIQUE_WORK_NAME)
+            .get()
+        assertTrue(infos.all { it.state == WorkInfo.State.CANCELLED })
     }
 
     @Test

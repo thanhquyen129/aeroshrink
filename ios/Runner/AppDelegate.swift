@@ -6,6 +6,7 @@ import UIKit
   private var mediaEngineBridge: MediaEngineBridge?
   private var batchQueueBridge: BatchQueueBridge?
   private var mediaScannerBridge: MediaScannerBridge?
+  private var billingBridge: BillingBridge?
   private weak var bridgeBinaryMessenger: FlutterBinaryMessenger?
 
   override func application(
@@ -16,6 +17,9 @@ import UIKit
 
     // Register BGProcessingTask ("com.tbapp.aeroshrink.overnight") BEFORE returning true
     let container = AeroShrinkEngineContainer.shared
+    container.lifetimeUnlock.setProvider {
+      LifetimeEntitlementStore.shared.isLifetimeUnlocked()
+    }
     container.overnightTaskManager.registerBackgroundTask()
 
     if let url = launchOptions?[.url] as? URL {
@@ -43,6 +47,10 @@ import UIKit
       )
       MediaScannerHostApiSetup.setUp(binaryMessenger: messenger, api: scannerBridge)
       mediaScannerBridge = scannerBridge
+
+      let billing = BillingBridge()
+      BillingHostApiSetup.setUp(binaryMessenger: messenger, api: billing)
+      billingBridge = billing
 
       bridgeBinaryMessenger = messenger
     }
@@ -97,10 +105,14 @@ import UIKit
     mediaEngineBridge?.dispose()
     mediaEngineBridge = nil
 
+    billingBridge?.stop()
+    billingBridge = nil
+
     if let messenger = bridgeBinaryMessenger {
       MediaScannerHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       BatchQueueHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       MediaEngineHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
+      BillingHostApiSetup.setUp(binaryMessenger: messenger, api: nil)
       bridgeBinaryMessenger = nil
     }
   }

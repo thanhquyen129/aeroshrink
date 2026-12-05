@@ -78,6 +78,7 @@ class BatchQueueCoordinatorStressTest {
         val storageGuard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { availableBytes.get() },
+            minimumFloorBytes = 0L,
         )
         val committedCount = AtomicInteger(0)
         val inputFiles = (1..10).map { idx ->
@@ -165,6 +166,7 @@ class BatchQueueCoordinatorStressTest {
         val storageGuard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val inputFile = File(tempFolder.root, "hot.jpg").apply { writeBytes(ByteArray(5_000) { 1 }) }
 
@@ -231,6 +233,7 @@ class BatchQueueCoordinatorStressTest {
         val storageGuard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val stagedFilesByItemId = mutableMapOf<String, File>()
 

@@ -43,6 +43,7 @@ class StorageGuard(
     workParentDir: File,
     private val diskSpaceProvider: DiskSpaceProvider = StatFsDiskSpaceProvider(),
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
+    private val minimumFloorBytes: Long = DEFAULT_MINIMUM_FLOOR_BYTES,
 ) {
     val workDirectory: File = File(workParentDir, WORK_DIR_NAME)
 
@@ -57,6 +58,20 @@ class StorageGuard(
             )
         }
 
+        if (inputFileSizeBytes == 0L) {
+            val requiredBytes = minimumFloorBytes.coerceAtLeast(0L)
+            val hasEnoughSpace = if (requiredBytes <= 0L) {
+                availableBytes > 0L
+            } else {
+                availableBytes > requiredBytes
+            }
+            return StorageCheckResult(
+                hasEnoughSpace = hasEnoughSpace,
+                availableBytes = availableBytes,
+                requiredBytes = requiredBytes,
+            )
+        }
+
         val halfFloor = inputFileSizeBytes / 2L
         val remainder = inputFileSizeBytes % 2L
         if (inputFileSizeBytes > Long.MAX_VALUE - halfFloor - remainder) {
@@ -67,13 +82,12 @@ class StorageGuard(
             )
         }
 
-        val requiredBytes = inputFileSizeBytes + halfFloor + remainder
+        val scaledRequired = inputFileSizeBytes + halfFloor + remainder
         val thresholdFloor = inputFileSizeBytes + halfFloor
-        val hasEnoughSpace = if (inputFileSizeBytes == 0L) {
-            availableBytes > 0L
-        } else {
-            availableBytes > thresholdFloor
-        }
+        val floor = minimumFloorBytes.coerceAtLeast(0L)
+        val requiredBytes = maxOf(floor, scaledRequired)
+        val compareFloor = maxOf(floor, thresholdFloor)
+        val hasEnoughSpace = availableBytes > compareFloor
 
         return StorageCheckResult(
             hasEnoughSpace = hasEnoughSpace,
@@ -290,6 +304,7 @@ class StorageGuard(
     companion object {
         const val WORK_DIR_NAME = "aeroshrink_work"
         const val DEFAULT_ORPHAN_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+        const val DEFAULT_MINIMUM_FLOOR_BYTES: Long = 200L * 1024L * 1024L
         private const val MAX_UNIQUE_CREATE_ATTEMPTS = 8
         private const val MAX_TASK_ID_LENGTH = 64
         private const val MAX_EXTENSION_LENGTH = 16

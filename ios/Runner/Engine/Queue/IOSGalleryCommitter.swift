@@ -558,9 +558,11 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         if inputFileSizeBytes > (Int64.max - halfFloor - remainder) / 2 {
             return EngineStorageCheckResult(hasEnoughSpace: false, availableBytes: available, requiredBytes: Int64.max)
         }
-        let thresholdFloor = inputFileSizeBytes * 2 + halfFloor
-        let requiredBytes = thresholdFloor + remainder
-        let hasEnough = inputFileSizeBytes == 0 ? (available > 0) : (available > thresholdFloor)
+        let scaledFloor = inputFileSizeBytes * 2 + halfFloor
+        let absoluteFloor = StorageGuard.defaultMinimumFloorBytes
+        let requiredBytes = max(absoluteFloor, scaledFloor + remainder)
+        let compareFloor = max(absoluteFloor, scaledFloor)
+        let hasEnough = available > compareFloor
         return EngineStorageCheckResult(
             hasEnoughSpace: hasEnough,
             availableBytes: available,

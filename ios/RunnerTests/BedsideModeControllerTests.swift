@@ -237,4 +237,19 @@ final class BedsideModeControllerTests: XCTestCase {
         XCTAssertEqual(screen.brightness, 0.45, accuracy: 0.0001)
         XCTAssertFalse(screen.isIdleTimerDisabled)
     }
+
+    func testStartRefusesWhenLifetimeLocked() {
+        let battery = FakeBatteryProvider()
+        battery.batteryState = .charging
+        battery.batteryLevel = 0.8
+        let controller = BedsideModeController(
+            batteryProvider: battery,
+            screenDriver: FakeScreenPowerDriver(),
+            lifetimeUnlockedProvider: { false }
+        )
+        let status = controller.start(jobId: "locked")
+        XCTAssertFalse(status.isActive)
+        XCTAssertEqual(status.stopReason, "Lifetime unlock required for Bedside Mode.")
+        XCTAssertFalse(battery.isBatteryMonitoringEnabled)
+    }
 }

@@ -45,7 +45,8 @@ final class BatchQueueBridge: BatchQueueHostApi, @unchecked Sendable {
             onTrashConfirmationRequired: { jobId, pendingCount in
                 progressApi.onTrashConfirmationRequired(jobId: jobId, pendingCount: pendingCount) { _ in }
             },
-            dispatchToMain: true
+            dispatchToMain: true,
+            lifetimeUnlockedProvider: { container.lifetimeUnlock.isUnlocked() }
         )
     }
 
@@ -58,7 +59,8 @@ final class BatchQueueBridge: BatchQueueHostApi, @unchecked Sendable {
         onItemProgressUpdated: @escaping (String, String, Double, BatchItemStatus) -> Void = { _, _, _, _ in },
         onBedsideModeChanged: @escaping (BedsideModeStatus) -> Void = { _ in },
         onTrashConfirmationRequired: @escaping (String, Int64) -> Void = { _, _ in },
-        dispatchToMain: Bool = false
+        dispatchToMain: Bool = false,
+        lifetimeUnlockedProvider: @escaping () -> Bool = { true }
     ) {
         self.coordinator = coordinator
         self.overnightTaskManager = overnightTaskManager
@@ -94,7 +96,8 @@ final class BatchQueueBridge: BatchQueueHostApi, @unchecked Sendable {
                             reason: reason
                         )
                     }
-                }
+                },
+                lifetimeUnlockedProvider: lifetimeUnlockedProvider
             )
         }
     }

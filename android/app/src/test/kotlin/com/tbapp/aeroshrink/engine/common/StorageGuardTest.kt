@@ -20,6 +20,7 @@ class StorageGuardTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { available },
+            minimumFloorBytes = 0L,
         )
 
         // Exact 1.5x boundary: available == 1500 must fail strictly (> 1500 required)
@@ -43,6 +44,7 @@ class StorageGuardTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { available },
+            minimumFloorBytes = 0L,
         )
 
         // For 3 bytes: 1.5 * 3 = 4.5 -> 4 is insufficient, 5 is sufficient, ceil = 5.
@@ -108,10 +110,43 @@ class StorageGuardTest {
     }
 
     @Test
+    fun checkPreflight_enforcesTwoHundredMebibyteAbsoluteFloor() {
+        val floor = StorageGuard.DEFAULT_MINIMUM_FLOOR_BYTES
+        var available = floor
+        val guard = StorageGuard(
+            workParentDir = tempFolder.root,
+            diskSpaceProvider = DiskSpaceProvider { available },
+        )
+
+        val tiny = guard.checkPreflight(1_024L)
+        assertFalse(tiny.hasEnoughSpace)
+        assertEquals(floor, tiny.requiredBytes)
+
+        available = floor + 1L
+        assertTrue(guard.checkPreflight(1_024L).hasEnoughSpace)
+
+        available = floor
+        assertFalse(guard.checkPreflight(0L).hasEnoughSpace)
+        available = floor + 1L
+        assertTrue(guard.checkPreflight(0L).hasEnoughSpace)
+
+        // Large file: 1.5x exceeds absolute floor.
+        val largeInput = 300L * 1024L * 1024L
+        val scaled = largeInput + largeInput / 2L
+        available = scaled
+        assertFalse(guard.checkPreflight(largeInput).hasEnoughSpace)
+        available = scaled + 1L
+        val largePass = guard.checkPreflight(largeInput)
+        assertTrue(largePass.hasEnoughSpace)
+        assertEquals(scaled, largePass.requiredBytes)
+    }
+
+    @Test
     fun cleanupTaskFilesAndAllTempFiles_reclaimsExactBytesWithZeroLeaks() {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000L },
+            minimumFloorBytes = 0L,
         )
 
         val fileA = guard.createTempOutputFile("taskA", "jpg")
@@ -137,6 +172,7 @@ class StorageGuardTest {
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000L },
             nowMillisProvider = { nowMs },
+            minimumFloorBytes = 0L,
         )
 
         val orphanOld = guard.createTempOutputFile("old_orphan", "jpg")

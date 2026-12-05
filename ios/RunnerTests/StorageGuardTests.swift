@@ -27,7 +27,8 @@ final class StorageGuardTests: XCTestCase {
         var available: Int64 = 1500
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: MockDiskSpaceProvider { available }
+            diskSpaceProvider: MockDiskSpaceProvider { available },
+            minimumFloorBytes: 0
         )
 
         let atBoundary = guardUtil.checkPreflight(inputFileSizeBytes: 1000)
@@ -48,7 +49,8 @@ final class StorageGuardTests: XCTestCase {
         var available: Int64 = 4
         let guardUtil = StorageGuard(
             workParentDirectory: tempRoot,
-            diskSpaceProvider: MockDiskSpaceProvider { available }
+            diskSpaceProvider: MockDiskSpaceProvider { available },
+            minimumFloorBytes: 0
         )
 
         let oddTooLow = guardUtil.checkPreflight(inputFileSizeBytes: 3)
@@ -148,5 +150,19 @@ final class StorageGuardTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: orphanOld.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: activeOld.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: freshFile.path))
+    }
+
+    func testCheckPreflightEnforcesTwoHundredMebibyteFloor() {
+        let floor = StorageGuard.defaultMinimumFloorBytes
+        var available = floor
+        let guardUtil = StorageGuard(
+            workParentDirectory: tempRoot,
+            diskSpaceProvider: MockDiskSpaceProvider { available }
+        )
+        let tiny = guardUtil.checkPreflight(inputFileSizeBytes: 1024)
+        XCTAssertFalse(tiny.hasEnoughSpace)
+        XCTAssertEqual(tiny.requiredBytes, floor)
+        available = floor + 1
+        XCTAssertTrue(guardUtil.checkPreflight(inputFileSizeBytes: 1024).hasEnoughSpace)
     }
 }

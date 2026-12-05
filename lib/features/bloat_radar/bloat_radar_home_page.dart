@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/generated/media_scanner_api.g.dart';
 import '../../l10n/aeroshrink_strings.dart';
 import '../batch_queue/batch_queue_repository.dart';
-import '../engine_debug/engine_debug_controller.dart';
-import '../engine_debug/engine_debug_screen.dart';
+import '../monetization/freemium_gate.dart';
+import '../monetization/lifetime_paywall_page.dart';
+import '../monetization/monetization_controller.dart';
 import '../preview/quick_lightbox_page.dart';
 import '../safety_net/safety_net_history_sheet.dart';
 import '../shrink_flow/completion_page.dart';
@@ -14,19 +15,20 @@ import '../shrink_flow/preset_page.dart';
 import 'bloat_radar_controller.dart';
 import 'bloat_score.dart';
 import 'bloat_sort.dart';
+import 'cloud_only_sheet.dart';
 import 'format_bytes.dart';
 
 class BloatRadarHomePage extends StatefulWidget {
   const BloatRadarHomePage({
     required this.controller,
-    required this.debugController,
     required this.batchQueueRepository,
+    required this.monetization,
     super.key,
   });
 
   final BloatRadarController controller;
-  final EngineDebugController debugController;
   final BatchQueueRepository batchQueueRepository;
+  final MonetizationController monetization;
 
   @override
   State<BloatRadarHomePage> createState() => _BloatRadarHomePageState();
@@ -42,11 +44,13 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
   void initState() {
     super.initState();
     c.addListener(_onChanged);
+    widget.monetization.addListener(_onChanged);
   }
 
   @override
   void dispose() {
     c.removeListener(_onChanged);
+    widget.monetization.removeListener(_onChanged);
     super.dispose();
   }
 
@@ -72,11 +76,19 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
     final s = AeroShrinkStrings.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: GestureDetector(
-          onLongPress: () => _openDebug(context),
-          child: Text(s.appTitle),
-        ),
+        title: Text(s.appTitle),
         actions: [
+          IconButton(
+            tooltip: widget.monetization.isLifetimeUnlocked
+                ? s.lifetimeOwned
+                : s.lifetimeCta,
+            onPressed: _openPaywall,
+            icon: Icon(
+              widget.monetization.isLifetimeUnlocked
+                  ? Icons.verified
+                  : Icons.lock_open,
+            ),
+          ),
           IconButton(
             tooltip: s.safetyNetTitle,
             onPressed: () {
@@ -98,12 +110,8 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PresetPage(controller: c),
-                      ),
-                    );
+                  onPressed: () async {
+                    await _openPreset(context);
                   },
                   child: Text(
                     '${s.nextPreset} · ${c.selectedCount} ${s.selectedCount}',
@@ -162,7 +170,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
             actions: [
               TextButton(
                 onPressed: () => unawaited(c.openLimitedPicker()),
-                child: Text(s.selectMore),
+                child: Text(s.manageSelectedPhotos),
               ),
             ],
           ),
@@ -234,7 +242,12 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
           child: Row(
             children: [
               TextButton(
-                onPressed: c.selectAllOver50MbInActiveBucket,
+                onPressed: () {
+                  final result = c.selectAllOver50MbInActiveBucket();
+                  if (result == BulkSelectionResult.lifetimeRequired) {
+                    _openPaywall();
+                  }
+                },
                 child: Text(s.selectAllOver50Mb),
               ),
               TextButton(
@@ -332,6 +345,11 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
                                 ),
                               ),
                             ),
+                            if (item.header.isCloudOnly)
+                              const Align(
+                                alignment: Alignment.topCenter,
+                                child: _CloudBadge(),
+                              ),
                             if (selected)
                               const Align(
                                 alignment: Alignment.topRight,
@@ -385,13 +403,50 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
     };
   }
 
-  void _openDebug(BuildContext context) {
+  void _openPaywall() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => EngineDebugScreen(
-          controller: widget.debugController,
-          batchQueueRepository: widget.batchQueueRepository,
+        builder: (_) => LifetimePaywallPage(controller: widget.monetization),
+      ),
+    );
+  }
+
+  Future<void> _openPreset(BuildContext context) async {
+    if (c.selectionContainsCloudOnly) {
+      final choice = await showCloudOnlySheet(context);
+      if (!context.mounted || choice == null) return;
+      if (choice == CloudOnlyChoice.showDownloadHelp) {
+        await showCloudDownloadHelp(context);
+        return;
+      }
+      c.removeCloudOnlyFromSelection();
+      if (c.selectedCount == 0) return;
+    }
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PresetPage(
+          controller: c,
+          monetization: widget.monetization,
         ),
+      ),
+    );
+  }
+}
+
+class _CloudBadge extends StatelessWidget {
+  const _CloudBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final label = AeroShrinkStrings.of(context).onCloudBadge;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      color: Colors.black87,
+      child: Text(
+        label,
+        style: const TextStyle(color: Colors.white, fontSize: 10),
       ),
     );
   }

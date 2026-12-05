@@ -43,6 +43,7 @@ class PerceptualImageCompressorPrivacyPassthroughTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val encoder = object : ImageFrameEncoder by AndroidImageFrameEncoder() {
             override fun encodeToFile(
@@ -101,6 +102,7 @@ class PerceptualImageCompressorPrivacyPassthroughTest {
         val guard = StorageGuard(
             workParentDir = tempFolder.root,
             diskSpaceProvider = DiskSpaceProvider { 100_000_000L },
+            minimumFloorBytes = 0L,
         )
         val encoder = object : ImageFrameEncoder by AndroidImageFrameEncoder() {
             override fun encodeToFile(

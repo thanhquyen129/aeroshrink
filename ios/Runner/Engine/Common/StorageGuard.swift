@@ -56,18 +56,21 @@ enum StorageGuardError: Error, Equatable {
 final class StorageGuard {
     static let workDirectoryName = "aeroshrink_work"
     static let defaultOrphanMaxAgeSeconds: TimeInterval = 24 * 60 * 60
+    static let defaultMinimumFloorBytes: Int64 = 200 * 1024 * 1024
     private static let maxUniqueCreateAttempts = 8
 
     let workDirectory: URL
     private let diskSpaceProvider: DiskSpaceProviding
     private let nowProvider: () -> Date
     private let fileManager: FileManager
+    private let minimumFloorBytes: Int64
 
     init(
         workParentDirectory: URL = FileManager.default.temporaryDirectory,
         diskSpaceProvider: DiskSpaceProviding = URLVolumeDiskSpaceProvider(),
         nowProvider: @escaping () -> Date = { Date() },
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        minimumFloorBytes: Int64 = StorageGuard.defaultMinimumFloorBytes
     ) {
         self.workDirectory = workParentDirectory
             .appendingPathComponent(StorageGuard.workDirectoryName, isDirectory: true)
@@ -75,6 +78,7 @@ final class StorageGuard {
         self.diskSpaceProvider = diskSpaceProvider
         self.nowProvider = nowProvider
         self.fileManager = fileManager
+        self.minimumFloorBytes = max(0, minimumFloorBytes)
     }
 
     func checkPreflight(inputFileSizeBytes: Int64) -> EngineStorageCheckResult {
@@ -89,6 +93,18 @@ final class StorageGuard {
                 )
             }
 
+            if inputFileSizeBytes == 0 {
+                let requiredBytes = minimumFloorBytes
+                let hasEnoughSpace: Bool = requiredBytes <= 0
+                    ? (available > 0)
+                    : (available > requiredBytes)
+                return EngineStorageCheckResult(
+                    hasEnoughSpace: hasEnoughSpace,
+                    availableBytes: available,
+                    requiredBytes: requiredBytes
+                )
+            }
+
             let halfFloor = inputFileSizeBytes / 2
             let remainder = inputFileSizeBytes % 2
             if inputFileSizeBytes > Int64.max - halfFloor - remainder {
@@ -99,11 +115,11 @@ final class StorageGuard {
                 )
             }
 
-            let requiredBytes = inputFileSizeBytes + halfFloor + remainder
+            let scaledRequired = inputFileSizeBytes + halfFloor + remainder
             let thresholdFloor = inputFileSizeBytes + halfFloor
-            let hasEnoughSpace: Bool = inputFileSizeBytes == 0
-                ? (available > 0)
-                : (available > thresholdFloor)
+            let requiredBytes = max(minimumFloorBytes, scaledRequired)
+            let compareFloor = max(minimumFloorBytes, thresholdFloor)
+            let hasEnoughSpace = available > compareFloor
 
             return EngineStorageCheckResult(
                 hasEnoughSpace: hasEnoughSpace,

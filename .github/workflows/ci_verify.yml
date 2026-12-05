@@ -75,8 +75,25 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          echo "=== STEP: plutil -lint PrivacyInfo.xcprivacy ===" | tee -a /tmp/ios_verify.log
+          plutil -lint ios/Runner/PrivacyInfo.xcprivacy 2>&1 | tee -a /tmp/ios_verify.log
           echo "=== STEP: flutter build ios --simulator --no-codesign ===" | tee -a /tmp/ios_verify.log
           flutter build ios --simulator --no-codesign 2>&1 | tee -a /tmp/ios_verify.log
+          echo "=== STEP: PrivacyInfo bundle + ShareExtension billing exclusion ===" | tee -a /tmp/ios_verify.log
+          APP="build/ios/iphonesimulator/Runner.app"
+          EXT="$APP/PlugIns/ShareExtension.appex"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          test -f "$EXT/PrivacyInfo.xcprivacy"
+          echo "Runner PrivacyInfo: $APP/PrivacyInfo.xcprivacy" | tee -a /tmp/ios_verify.log
+          echo "ShareExtension PrivacyInfo: $EXT/PrivacyInfo.xcprivacy" | tee -a /tmp/ios_verify.log
+          BILLING_HITS=$(find "$EXT" -iname '*Billing*' -o -iname '*StoreKitLifetime*' -o -iname '*LifetimeEntitlement*' | wc -l | tr -d ' ')
+          echo "ShareExtension billing file hits: $BILLING_HITS" | tee -a /tmp/ios_verify.log
+          test "$BILLING_HITS" = "0"
+          if nm -U "$EXT/ShareExtension" | grep -E "BillingBridge|StoreKitLifetimeGateway|LifetimeEntitlementStore|LifetimeEntitlementPolicy"; then
+            echo "ShareExtension binary references billing symbols" | tee -a /tmp/ios_verify.log
+            exit 1
+          fi
+          echo "ShareExtension billing symbols: 0" | tee -a /tmp/ios_verify.log
 
       - name: Install CocoaPods dependencies
         working-directory: ios

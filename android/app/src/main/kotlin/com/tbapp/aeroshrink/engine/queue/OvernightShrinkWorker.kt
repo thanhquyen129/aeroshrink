@@ -257,9 +257,12 @@ object OvernightWorkScheduler {
         nowEpochMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         skipCurrentWindow: Boolean = false,
+        isLifetimeUnlocked: Boolean = com.tbapp.aeroshrink.billing.EntitlementStore
+            .isUnlockedFailClosed(context),
     ) {
         val workManager = WorkManager.getInstance(context.applicationContext)
-        if (!config.enabled) {
+        val unlocked = isLifetimeUnlocked
+        if (!config.enabled || !unlocked) {
             workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
             return
         }
@@ -311,6 +314,10 @@ class OvernightShrinkWorker(
 
         val config = database.getOvernightConfig()
         if (!config.enabled) {
+            return Result.success()
+        }
+        if (!com.tbapp.aeroshrink.billing.EntitlementStore.isUnlockedFailClosed(applicationContext)) {
+            OvernightWorkScheduler.cancel(applicationContext)
             return Result.success()
         }
 

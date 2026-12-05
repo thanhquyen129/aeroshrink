@@ -1,8 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../generated/media_engine_api.g.dart';
@@ -93,68 +90,5 @@ final class PigeonMediaEngineGateway
     MediaEngineProgressApi.setUp(null, binaryMessenger: _binaryMessenger);
     _progressController.close();
     _thermalController.close();
-  }
-}
-
-@immutable
-final class PickedMediaInfo {
-  const PickedMediaInfo({
-    required this.path,
-    required this.name,
-    required this.sizeBytes,
-  });
-
-  final String path;
-  final String name;
-  final int sizeBytes;
-}
-
-abstract interface class DebugMediaFilePicker {
-  Future<PickedMediaInfo?> pickMedia();
-  Future<bool> clearTemporaryFiles();
-}
-
-final class FilePickerAdapter implements DebugMediaFilePicker {
-  @override
-  Future<PickedMediaInfo?> pickMedia() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.media,
-      allowCompression: false,
-      compressionQuality: 0,
-      allowMultiple: false,
-      withData: false,
-      withReadStream: false,
-    );
-    if (result == null || result.files.isEmpty) {
-      return null;
-    }
-    final picked = result.files.first;
-    final path = picked.path;
-    if (path == null || path.isEmpty) {
-      return null;
-    }
-    var size = picked.size;
-    if (size <= 0) {
-      final file = File(path);
-      if (await file.exists()) {
-        size = await file.length();
-      }
-    }
-    return PickedMediaInfo(
-      path: path,
-      name: picked.name,
-      sizeBytes: size,
-    );
-  }
-
-  @override
-  Future<bool> clearTemporaryFiles() async {
-    try {
-      return await FilePicker.platform.clearTemporaryFiles() ?? false;
-    } on MissingPluginException {
-      return false;
-    } on UnimplementedError {
-      return false;
-    }
   }
 }

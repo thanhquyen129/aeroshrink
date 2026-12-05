@@ -126,6 +126,59 @@ class AeroShrinkStrings {
   String get debugEntranceHint =>
       isVi ? 'Giữ 3 giây để mở Debug' : 'Long-press 3s for Debug';
 
+  String get onCloudBadge => isVi ? 'Trên Cloud' : 'On Cloud';
+  String get cloudOnlyTitle =>
+      isVi ? 'Một số file đang trên Cloud' : 'Some files are still in the cloud';
+  String get cloudOnlyBody => isVi
+      ? 'AeroShrink không tải ngầm. Bạn có thể bỏ qua file Cloud và chỉ nén file đã có trên máy, hoặc tự tải về trong Photos / Google Photos rồi nén sau.'
+      : 'AeroShrink does not download in the background. Skip cloud files and shrink only what is on this device, or download them in Photos / Google Photos first.';
+  String get cloudOnlySkip => isVi
+      ? 'Bỏ qua file Cloud và chỉ nén file trên máy'
+      : 'Skip cloud files and shrink on-device files';
+  String get cloudOnlyHelp => isVi
+      ? 'Xem hướng dẫn tải về máy'
+      : 'How to download to this device';
+  String get cloudOnlyHelpBody => isVi
+      ? 'iPhone: mở Photos, chạm file có biểu tượng mây, chờ tải xong. Android: mở Google Photos, tải bản gốc về thiết bị. Sau đó quay lại AeroShrink và nén. Không có vòng chờ mạng.'
+      : 'iPhone: open Photos, tap the cloud badge, and wait until the file is local. Android: open Google Photos and download the original. Then return to AeroShrink. There is no network wait inside the app.';
+  String get overnightProLocked => isVi
+      ? 'Khóa Pro — chạm để mở Lifetime'
+      : 'Pro lock — tap to open Lifetime';
+  String get overnightProUnlocked =>
+      isVi ? 'Đã mở khóa Lifetime' : 'Lifetime unlocked';
+  String get advancedProLocked => isVi
+      ? 'Tùy chọn nâng cao thuộc Lifetime'
+      : 'Advanced overrides are part of Lifetime';
+  String get paywallTitle => isVi ? 'Lifetime' : 'Lifetime';
+  String get paywallHeadline => isVi
+      ? 'Trả một lần, sở hữu mãi — không đăng ký'
+      : 'Pay once, own forever — no subscriptions';
+  String get paywallOnce => isVi
+      ? 'Không quảng cáo. Không watermark. Nén vẫn chạy trên máy.'
+      : 'No ads. No watermark. Compression stays on this device.';
+  String get paywallFreeKeeps => isVi
+      ? 'Miễn phí mãi: giữ EXIF, Thùng rác hệ thống, lô tối đa 5 file, Share Sheet và xem trước.'
+      : 'Always free: EXIF, OS Trash, batches up to 5 files, Share Sheet, and preview.';
+  String get paywallProGets => isVi
+      ? 'Lifetime: lô không giới hạn, Overnight, Bedside, dọn Bloat Radar 1 chạm, và tùy chọn codec.'
+      : 'Lifetime: unlimited batches, Overnight, Bedside, 1-tap Bloat Radar cleanup, and codec overrides.';
+  String get paywallBuy => isVi ? 'Mua Lifetime' : 'Buy Lifetime';
+  String get restorePurchases =>
+      isVi ? 'Khôi phục giao dịch' : 'Restore Purchases';
+  String get lifetimeOwned => isVi ? 'Đã mở Lifetime' : 'Lifetime unlocked';
+  String get lifetimeCta => isVi ? 'Lifetime' : 'Lifetime';
+  String get lowStorageTitle =>
+      isVi ? 'Không đủ dung lượng trống' : 'Not enough free storage';
+  String lowStorageBody(String required, String available) => isVi
+      ? 'Cần hơn $required trống (sàn 200 MB hoặc 1,5 lần file lớn nhất). Hiện có $available. Giải phóng dung lượng rồi thử lại.'
+      : 'Need more than $required free (200 MB floor or 1.5× the largest file). Available: $available. Free space, then try again.';
+  String get batchLimitMessage => isVi
+      ? 'Gói miễn phí nén tối đa 5 file mỗi lô. Mở Lifetime để nén không giới hạn.'
+      : 'Free shrinks up to 5 files per batch. Unlock Lifetime for unlimited batches.';
+  String get manageSelectedPhotos => isVi
+      ? 'Quản lý ảnh đã chọn'
+      : 'Manage Selected Photos';
+
   String get before => isVi ? 'Trước' : 'Before';
   String get after => isVi ? 'Sau' : 'After';
   String get closePreview => isVi ? 'Đóng' : 'Close';

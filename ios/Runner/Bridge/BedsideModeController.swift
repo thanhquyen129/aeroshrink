@@ -85,6 +85,7 @@ final class BedsideModeController: @unchecked Sendable {
     private let notificationCenter: NotificationCenter
     private let onStatusChanged: (BedsideModeStatus) -> Void
     private let onControlledPauseRequested: (String, BatchJobStatus, String) -> Void
+    private let lifetimeUnlockedProvider: () -> Bool
 
     private let lock = NSLock()
     private var isActive = false
@@ -102,7 +103,8 @@ final class BedsideModeController: @unchecked Sendable {
         minBatteryPercentProvider: @escaping () -> Int64 = { BedsideModeController.defaultMinBatteryPercent },
         notificationCenter: NotificationCenter = .default,
         onStatusChanged: @escaping (BedsideModeStatus) -> Void = { _ in },
-        onControlledPauseRequested: @escaping (String, BatchJobStatus, String) -> Void = { _, _, _ in }
+        onControlledPauseRequested: @escaping (String, BatchJobStatus, String) -> Void = { _, _, _ in },
+        lifetimeUnlockedProvider: @escaping () -> Bool = { true }
     ) {
         self.batteryProvider = batteryProvider
         self.screenDriver = screenDriver
@@ -111,6 +113,7 @@ final class BedsideModeController: @unchecked Sendable {
         self.notificationCenter = notificationCenter
         self.onStatusChanged = onStatusChanged
         self.onControlledPauseRequested = onControlledPauseRequested
+        self.lifetimeUnlockedProvider = lifetimeUnlockedProvider
     }
 
     deinit {
@@ -121,6 +124,20 @@ final class BedsideModeController: @unchecked Sendable {
 
     @discardableResult
     func start(jobId: String) -> BedsideModeStatus {
+        guard lifetimeUnlockedProvider() else {
+            let status = makeStatusLockedOut(
+                isActive: false,
+                isCharging: isCurrentlyCharging(),
+                batteryPercent: currentBatteryLevelPercent(),
+                thermal: thermalLevelProvider(),
+                screenDimmed: false,
+                idleTimerDisabled: false,
+                activeJobId: nil,
+                stopReason: "Lifetime unlock required for Bedside Mode."
+            )
+            onStatusChanged(status)
+            return status
+        }
         batteryProvider.isBatteryMonitoringEnabled = true
 
         let charging = isCurrentlyCharging()
