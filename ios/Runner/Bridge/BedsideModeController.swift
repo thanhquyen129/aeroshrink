@@ -80,7 +80,7 @@ final class BedsideModeController: @unchecked Sendable {
 
     private let batteryProvider: BatteryStateProviding
     private let screenDriver: ScreenPowerDriver
-    private let thermalLevelProvider: () -> DeviceThermalLevel
+    private let thermalLevelProvider: () -> EngineDeviceThermalLevel
     private let minBatteryPercentProvider: () -> Int64
     private let notificationCenter: NotificationCenter
     private let onStatusChanged: (BedsideModeStatus) -> Void
@@ -96,7 +96,7 @@ final class BedsideModeController: @unchecked Sendable {
     init(
         batteryProvider: BatteryStateProviding = UIDeviceBatteryStateProvider(),
         screenDriver: ScreenPowerDriver = UIKitScreenPowerDriver(),
-        thermalLevelProvider: @escaping () -> DeviceThermalLevel = {
+        thermalLevelProvider: @escaping () -> EngineDeviceThermalLevel = {
             ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState)
         },
         minBatteryPercentProvider: @escaping () -> Int64 = { BedsideModeController.defaultMinBatteryPercent },
@@ -430,7 +430,7 @@ final class BedsideModeController: @unchecked Sendable {
         isActive: Bool,
         isCharging: Bool,
         batteryPercent: Int64,
-        thermal: DeviceThermalLevel,
+        thermal: EngineDeviceThermalLevel,
         screenDimmed: Bool,
         idleTimerDisabled: Bool,
         activeJobId: String?,

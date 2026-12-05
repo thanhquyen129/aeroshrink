@@ -183,7 +183,7 @@ final class BedsideModeControllerTests: XCTestCase {
         screen.brightness = 0.60
         let center = NotificationCenter()
 
-        var currentThermal: DeviceThermalLevel = .nominal
+        var currentThermal: EngineDeviceThermalLevel = .nominal
         var pausedReasons: [BatchJobStatus] = []
 
         let controller = BedsideModeController(
