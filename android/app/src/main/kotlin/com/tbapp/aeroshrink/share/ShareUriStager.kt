@@ -37,29 +37,29 @@ class ShareUriStager(
         if (uris.isEmpty()) {
             return ShareStageResult.Error("No shareable content was provided.")
         }
-        val inferred = uris.map { uri -> inferMimeAndSize(uri) }
-        val videoCount = inferred.count { it.isVideo }
-        val imageCount = inferred.count { !it.isVideo }
-        validateBatchCounts(imageCount, videoCount)?.let { message ->
-            return ShareStageResult.Error(message)
-        }
-
-        val totalDeclared = inferred.mapNotNull { it.sizeBytes }.sum()
-        if (totalDeclared > 0L) {
-            val check = storageGuard.checkPreflight(totalDeclared)
-            if (!check.hasEnoughSpace) {
-                return ShareStageResult.Error("Insufficient storage to stage shared media.")
-            }
-        }
-
         val stagingDir = sessionDirectory(sessionId)
-        if (!stagingDir.exists() && !stagingDir.mkdirs()) {
-            return ShareStageResult.Error("Unable to create share staging directory.")
-        }
-
-        val staged = ArrayList<StagedShareItem>(uris.size)
-        var totalCopied = 0L
         try {
+            val inferred = uris.map { uri -> inferMimeAndSize(uri) }
+            val videoCount = inferred.count { it.isVideo }
+            val imageCount = inferred.count { !it.isVideo }
+            validateBatchCounts(imageCount, videoCount)?.let { message ->
+                return ShareStageResult.Error(message)
+            }
+
+            val totalDeclared = inferred.mapNotNull { it.sizeBytes }.sum()
+            if (totalDeclared > 0L) {
+                val check = storageGuard.checkPreflight(totalDeclared)
+                if (!check.hasEnoughSpace) {
+                    return ShareStageResult.Error("Insufficient storage to stage shared media.")
+                }
+            }
+
+            if (!stagingDir.exists() && !stagingDir.mkdirs()) {
+                return ShareStageResult.Error("Unable to create share staging directory.")
+            }
+
+            val staged = ArrayList<StagedShareItem>(uris.size)
+            var totalCopied = 0L
             uris.forEachIndexed { index, uri ->
                 val meta = inferred[index]
                 val ext = extensionFor(meta.mimeType, meta.displayName)
@@ -92,6 +92,9 @@ class ShareUriStager(
         } catch (ioe: java.io.IOException) {
             stagingDir.deleteRecursively()
             return ShareStageResult.Error(ioe.message ?: "I/O error while staging shared content.")
+        } catch (iae: IllegalArgumentException) {
+            stagingDir.deleteRecursively()
+            return ShareStageResult.Error(iae.message ?: "Invalid shared content.")
         }
     }
 
