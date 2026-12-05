@@ -156,7 +156,10 @@ jobs:
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a /tmp/ios_verify.log
+            CODE_SIGNING_ALLOWED=NO \
+            "PODS_PODFILE_DIR_PATH=${GITHUB_WORKSPACE}/ios" \
+            "PODS_ROOT=${GITHUB_WORKSPACE}/ios/Pods" \
+            2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Run RunnerTests XCTest suite
         shell: bash
@@ -170,7 +173,10 @@ jobs:
             -only-testing:RunnerTests \
             -parallel-testing-enabled NO \
             -resultBundlePath ios-verify.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a /tmp/ios_verify.log
+            CODE_SIGNING_ALLOWED=NO \
+            "PODS_PODFILE_DIR_PATH=${GITHUB_WORKSPACE}/ios" \
+            "PODS_ROOT=${GITHUB_WORKSPACE}/ios/Pods" \
+            2>&1 | tee -a /tmp/ios_verify.log
 
       - name: Emit iOS diagnostic annotations and summary
         if: always()
