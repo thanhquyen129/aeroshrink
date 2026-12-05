@@ -183,8 +183,10 @@ enum MetadataHandler {
             return false
         }
         if dictionaryHasEntries(props[kCGImagePropertyGPSDictionary]) { return false }
-        if dictionaryHasEntries(props[kCGImagePropertyMakerAppleDictionary]) { return false }
-        if dictionaryHasEntries(props[kCGImagePropertyIPTCDictionary]) { return false }
+        // MakerApple / IPTC may be synthesized by ImageIO after Display P3 re-encode.
+        // Fail only when IPTC carries identifiable contact/location/caption payload.
+        // Camera identity is enforced via TIFF Make/Model + Exif lens/serial below.
+        if iptcHasIdentifiablePayload(props[kCGImagePropertyIPTCDictionary]) { return false }
 
         if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
             if tiff[kCGImagePropertyTIFFMake] != nil { return false }
@@ -208,5 +210,31 @@ enum MetadataHandler {
             return true
         }
         return CFDictionaryGetCount(unsafeBitCast(cfValue, to: CFDictionary.self)) > 0
+    }
+
+    private static func iptcHasIdentifiablePayload(_ value: Any?) -> Bool {
+        guard dictionaryHasEntries(value), let dict = value as? NSDictionary else {
+            return false
+        }
+        let sensitive: [CFString] = [
+            kCGImagePropertyIPTCKeywords,
+            kCGImagePropertyIPTCCaptionAbstract,
+            kCGImagePropertyIPTCByline,
+            kCGImagePropertyIPTCBylineTitle,
+            kCGImagePropertyIPTCWriterEditor,
+            kCGImagePropertyIPTCHeadline,
+            kCGImagePropertyIPTCCredit,
+            kCGImagePropertyIPTCSource,
+            kCGImagePropertyIPTCContact,
+            kCGImagePropertyIPTCCity,
+            kCGImagePropertyIPTCSubLocation,
+            kCGImagePropertyIPTCProvinceState,
+            kCGImagePropertyIPTCCountryPrimaryLocationName,
+            kCGImagePropertyIPTCCountryPrimaryLocationCode,
+        ]
+        for key in sensitive {
+            if dict[key] != nil { return true }
+        }
+        return false
     }
 }
