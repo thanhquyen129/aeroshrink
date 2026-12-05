@@ -46,20 +46,19 @@ enum MetadataHandler {
             : ((rawProps[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1)
 
         if stripPrivacyMetadata {
-            // Mandatory `kCFNull` deletions so ImageIO erases all GPS / Apple MakerNote / IPTC / ExifAux / camera tags.
-            outputProps[kCGImagePropertyGPSDictionary] = kCFNull
-            outputProps[kCGImagePropertyMakerAppleDictionary] = kCFNull
-            outputProps[kCGImagePropertyIPTCDictionary] = kCFNull
-            outputProps[kCGImagePropertyExifAuxDictionary] = kCFNull
-            outputProps[kCGImageProperty8BIMDictionary] = kCFNull
-            outputProps[kCGImagePropertyRawDictionary] = kCFNull
+            // Privacy mode: omit GPS / MakerNote / IPTC / ExifAux entirely (do NOT write kCFNull —
+            // modern ImageIO rejects CFNull dictionary values and keeps source tags).
+            // Callers that must fully erase must re-encode via CGImageDestinationAddImage
+            // (see rewriteImageFileWithPrivacyApplied), not AddImageFromSource merge.
 
             var cleanedTiff = (rawProps[kCGImagePropertyTIFFDictionary] as? [CFString: Any]) ?? [:]
             for key in tiffPrivacyKeys {
                 cleanedTiff.removeValue(forKey: key)
             }
             cleanedTiff[kCGImagePropertyTIFFOrientation] = normalizedOrientation
-            outputProps[kCGImagePropertyTIFFDictionary] = cleanedTiff
+            if !cleanedTiff.isEmpty {
+                outputProps[kCGImagePropertyTIFFDictionary] = cleanedTiff
+            }
 
             if var cleanedExif = rawProps[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 for key in exifPrivacyKeys {
@@ -67,8 +66,6 @@ enum MetadataHandler {
                 }
                 if !cleanedExif.isEmpty {
                     outputProps[kCGImagePropertyExifDictionary] = cleanedExif
-                } else {
-                    outputProps[kCGImagePropertyExifDictionary] = kCFNull
                 }
             }
 
@@ -141,16 +138,29 @@ enum MetadataHandler {
             pixelsAlreadyOriented: pixelsAlreadyOriented
         )
 
-        // CGImageDestinationAddImageFromSource returns Void on current SDKs — do not `guard` it as Bool.
-        CGImageDestinationAddImageFromSource(dest, source, 0, destProps as CFDictionary)
-        attachHdrGainMapIfEligible(
-            from: source,
-            to: dest,
-            imageIndex: 0,
-            stripPrivacyMetadata: stripPrivacyMetadata,
-            didResize: false,
-            sourceOrientation: sourceOrientation(from: source, imageIndex: 0)
-        )
+        if stripPrivacyMetadata {
+            // Re-encode pixels so destination metadata cannot merge leftover GPS/camera tags
+            // from the source container (AddImageFromSource merge is not privacy-safe).
+            let decodeOptions: [CFString: Any] = [
+                kCGImageSourceShouldCache: false,
+                kCGImageSourceShouldAllowFloat: true,
+            ]
+            guard let cgImage = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions as CFDictionary) else {
+                return false
+            }
+            CGImageDestinationAddImage(dest, cgImage, destProps as CFDictionary)
+        } else {
+            // Library mode: copy container + metadata via AddImageFromSource (Void on current SDKs).
+            CGImageDestinationAddImageFromSource(dest, source, 0, destProps as CFDictionary)
+            attachHdrGainMapIfEligible(
+                from: source,
+                to: dest,
+                imageIndex: 0,
+                stripPrivacyMetadata: stripPrivacyMetadata,
+                didResize: false,
+                sourceOrientation: sourceOrientation(from: source, imageIndex: 0)
+            )
+        }
         guard CGImageDestinationFinalize(dest) else {
             return false
         }
