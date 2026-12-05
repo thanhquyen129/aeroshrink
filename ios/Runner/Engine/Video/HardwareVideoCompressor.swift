@@ -93,11 +93,11 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         return savedBytes * 10 < originalSizeBytes
     }
 
-    static func isOutputPrivacyStripped(at url: URL) -> Bool {
+    static func isOutputPrivacyStripped(at url: URL) async -> Bool {
         let asset = AVURLAsset(url: url)
         let metadata: [AVMetadataItem]
         if #available(iOS 16.0, *) {
-            metadata = (try? asset.load(.metadata)) ?? asset.metadata
+            metadata = (try? await asset.load(.metadata)) ?? asset.metadata
         } else {
             metadata = asset.metadata
         }
@@ -587,7 +587,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         ) {
             if request.privacyPassthroughOnNoGain,
                request.stripPrivacyMetadata,
-               HardwareVideoCompressor.isOutputPrivacyStripped(at: candidateURL),
+               await HardwareVideoCompressor.isOutputPrivacyStripped(at: candidateURL),
                candidateSizeBytes <= originalSizeBytes {
                 winningOutputURL = candidateURL
                 onProgress(1.0)

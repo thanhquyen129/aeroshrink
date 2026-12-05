@@ -1,7 +1,4 @@
-import AVFoundation
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 
 struct SharePipelineItem {
     let stagedURL: URL
@@ -15,27 +12,25 @@ enum SharePipelineOutcome {
     case failed(String)
 }
 
+/// Share Extension pipeline: images compress in-extension; videos always App Group handoff.
 final class SharePipeline {
-    private let storageGuard: StorageGuard
+    static let maxImageDimensionPx: Int64 = 2560
+
     private let imageCompressor: PerceptualImageCompressor
     private let imageLimiter: ImageConcurrencyLimiter
-    private let videoCompressor: HardwareVideoCompressor
     private let fileManager: FileManager
 
     init() {
         let parent = ShareAppGroupPaths.containerRoot()
         let guardInstance = StorageGuard(workParentDirectory: parent)
-        self.storageGuard = guardInstance
         self.fileManager = .default
-        let thermal = { ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState) }
+        let thermal: @Sendable () -> EngineDeviceThermalLevel = {
+            ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState)
+        }
         self.imageCompressor = PerceptualImageCompressor(storageGuard: guardInstance)
         self.imageLimiter = ImageConcurrencyLimiter(
             thermalLevelProvider: thermal,
             maxNominalPermits: 1
-        )
-        self.videoCompressor = HardwareVideoCompressor(
-            storageGuard: guardInstance,
-            thermalLevelProvider: thermal
         )
     }
 
@@ -55,6 +50,21 @@ final class SharePipeline {
         preset: SharePresetKind = .zaloHd,
         onProgress: @escaping (Double) -> Void
     ) async -> SharePipelineOutcome {
+        // Video: always hand off to main app (ShareHandoffOverlayViewController + HardwareVideoCompressor).
+        if items.contains(where: \.isVideo) {
+            let token = UUID().uuidString
+            guard writeHandoffManifest(
+                token: token,
+                sessionId: sessionId,
+                inputs: items.map(\.stagedURL),
+                stripPrivacy: stripPrivacy
+            ) else {
+                return .failed("Unable to stage video handoff.")
+            }
+            onProgress(1.0)
+            return .handoff(token: token, sessionId: sessionId)
+        }
+
         let outDir = ShareAppGroupPaths.shareOutRoot(sessionId: sessionId)
         do {
             try fileManager.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -66,76 +76,42 @@ final class SharePipeline {
         let total = max(1, items.count)
         for (index, item) in items.enumerated() {
             onProgress(Double(index) / Double(total))
-            if item.isVideo {
-                if shouldHandoffVideo(at: item.stagedURL, sizeBytes: item.originalSizeBytes) {
-                    let token = UUID().uuidString
-                    guard writeHandoffManifest(
-                        token: token,
-                        sessionId: sessionId,
-                        inputs: items.map(\.stagedURL),
-                        stripPrivacy: stripPrivacy
-                    ) else {
-                        return .failed("Unable to stage video handoff.")
-                    }
-                    return .handoff(token: token, sessionId: sessionId)
-                }
-                let taskId = "share_vid_\(UUID().uuidString.prefix(8))"
-                let request = shareVideoRequest(
-                    taskId: taskId,
-                    inputPath: item.stagedURL.path,
-                    stripPrivacy: stripPrivacy,
-                    preset: preset
-                )
-                let result = await videoCompressor.compress(
-                    request: request,
-                    originalSizeBytes: item.originalSizeBytes,
-                    isCancelled: { false },
-                    onProgress: { _ in }
-                )
-                guard result.status == .success, let path = result.outputTempPath else {
-                    return .failed(result.errorMessage ?? "Video compression failed.")
-                }
-                let out = outDir.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
-                try? copyReplacing(src: URL(fileURLWithPath: path), dst: out)
-                outputs.append(out)
-            } else {
-                let taskId = "share_img_\(UUID().uuidString.prefix(8))"
-                let request = shareImageRequest(
-                    taskId: taskId,
-                    inputPath: item.stagedURL.path,
-                    stripPrivacy: stripPrivacy,
-                    preset: preset
-                )
-                let compressOutcome: EngineCompressionResult
-                do {
-                    compressOutcome = try await imageLimiter.withPermit(isCancelled: { false }) {
-                        await withCheckedContinuation { continuation in
-                            DispatchQueue.global(qos: .userInitiated).async {
-                                let res = autoreleasepool {
-                                    self.imageCompressor.compress(
-                                        request: request,
-                                        originalSizeBytes: item.originalSizeBytes,
-                                        isCancelled: { false },
-                                        onProgress: { _ in }
-                                    )
-                                }
-                                continuation.resume(returning: res)
+            let taskId = "share_img_\(UUID().uuidString.prefix(8))"
+            let request = shareImageRequest(
+                taskId: taskId,
+                inputPath: item.stagedURL.path,
+                stripPrivacy: stripPrivacy,
+                preset: preset
+            )
+            let compressOutcome: EngineCompressionResult
+            do {
+                compressOutcome = try await imageLimiter.withPermit(isCancelled: { false }) {
+                    await withCheckedContinuation { continuation in
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let res = autoreleasepool {
+                                self.imageCompressor.compress(
+                                    request: request,
+                                    originalSizeBytes: item.originalSizeBytes,
+                                    isCancelled: { false },
+                                    onProgress: { _ in }
+                                )
                             }
+                            continuation.resume(returning: res)
                         }
                     }
-                } catch {
-                    return .failed(error.localizedDescription)
                 }
-                guard compressOutcome.status == .success, let path = compressOutcome.outputTempPath else {
-                    return .failed(compressOutcome.errorMessage ?? "Image compression failed.")
-                }
-                let out = outDir.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
-                try? copyReplacing(src: URL(fileURLWithPath: path), dst: out)
-                if stripPrivacy, !MetadataHandler.isImagePrivacyStripped(at: out) {
-                    return .failed("Privacy strip validation failed (GPS still present).")
-                }
-                outputs.append(out)
+            } catch {
+                return .failed(error.localizedDescription)
             }
+            guard compressOutcome.status == .success, let path = compressOutcome.outputTempPath else {
+                return .failed(compressOutcome.errorMessage ?? "Image compression failed.")
+            }
+            let out = outDir.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
+            try? copyReplacing(src: URL(fileURLWithPath: path), dst: out)
+            if stripPrivacy, !MetadataHandler.isImagePrivacyStripped(at: out) {
+                return .failed("Privacy strip validation failed (GPS still present).")
+            }
+            outputs.append(out)
         }
         onProgress(1.0)
         return .ready(outputs: outputs, sessionId: sessionId)
@@ -147,7 +123,7 @@ final class SharePipeline {
         stripPrivacy: Bool,
         preset: SharePresetKind
     ) -> EngineCompressionRequest {
-        let mapped = mapPreset(preset, isVideo: false)
+        let mapped = mapPreset(preset)
         return EngineCompressionRequest(
             taskId: taskId,
             inputPath: inputPath,
@@ -162,64 +138,27 @@ final class SharePipeline {
         )
     }
 
-    private func shareVideoRequest(
-        taskId: String,
-        inputPath: String,
-        stripPrivacy: Bool,
-        preset: SharePresetKind
-    ) -> EngineCompressionRequest {
-        let mapped = mapPreset(preset, isVideo: true)
-        return EngineCompressionRequest(
-            taskId: taskId,
-            inputPath: inputPath,
-            mediaType: .video,
-            preset: mapped.preset,
-            outputFormat: mapped.outputFormat,
-            stripPrivacyMetadata: stripPrivacy,
-            targetSizeBytes: mapped.targetSizeBytes,
-            maxDimensionPx: mapped.maxDimensionPx,
-            muteAudio: false,
-            privacyPassthroughOnNoGain: true
-        )
-    }
-
     private func mapPreset(
-        _ preset: SharePresetKind,
-        isVideo: Bool
+        _ preset: SharePresetKind
     ) -> (preset: EngineCompressionPreset, outputFormat: EngineOutputFormat, targetSizeBytes: Int64?, maxDimensionPx: Int64?) {
+        let capped: (Int64?) -> Int64? = { raw in
+            guard let raw else { return SharePipeline.maxImageDimensionPx }
+            return min(raw, SharePipeline.maxImageDimensionPx)
+        }
         switch preset {
         case .zaloHd:
-            return (.smartBalance, .autoOptimal, nil, isVideo ? nil : 1920)
+            return (.smartBalance, .autoOptimal, nil, capped(1920))
         case .whatsApp16:
-            return (.targetSize, isVideo ? .autoOptimal : .jpeg, 16 * 1024 * 1024, nil)
+            return (.targetSize, .jpeg, 16 * 1024 * 1024, capped(SharePipeline.maxImageDimensionPx))
         case .messengerGmail25:
-            return (.targetSize, isVideo ? .autoOptimal : .jpeg, 25 * 1024 * 1024, nil)
+            return (.targetSize, .jpeg, 25 * 1024 * 1024, capped(SharePipeline.maxImageDimensionPx))
         case .gov100:
-            return (.targetSize, .jpeg, 102_400, nil)
+            return (.targetSize, .jpeg, 102_400, capped(SharePipeline.maxImageDimensionPx))
         case .gov200:
-            return (.targetSize, .jpeg, 204_800, nil)
+            return (.targetSize, .jpeg, 204_800, capped(SharePipeline.maxImageDimensionPx))
         case .custom(let bytes):
-            return (.targetSize, isVideo ? .autoOptimal : .jpeg, max(1, bytes), nil)
+            return (.targetSize, .jpeg, max(1, bytes), capped(SharePipeline.maxImageDimensionPx))
         }
-    }
-
-    private func shouldHandoffVideo(at url: URL, sizeBytes: Int64) -> Bool {
-        if sizeBytes > 80 * 1024 * 1024 { return true }
-        let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .video).first else {
-            return false
-        }
-        let dim = track.naturalSize.applying(track.preferredTransform)
-        let w = abs(dim.width)
-        let h = abs(dim.height)
-        let is4K = max(w, h) >= 3840 || min(w, h) >= 2160
-        let seconds = CMTimeGetSeconds(asset.duration)
-        if is4K && seconds > 15 { return true }
-        if ProcessInfo.processInfo.isiOSAppOnMac == false {
-            // Conservative extension RAM guard for long HD clips
-            if seconds > 120 && sizeBytes > 40 * 1024 * 1024 { return true }
-        }
-        return false
     }
 
     private func writeHandoffManifest(

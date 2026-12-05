@@ -74,9 +74,6 @@
 		B2000003000000000000000A /* PerceptualImageCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000A /* PerceptualImageCompressor.swift */; };
 		B20000030000000000000008 /* ImageConcurrencyLimiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000008 /* ImageConcurrencyLimiter.swift */; };
 		B20000030000000000000009 /* LivePhotoExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000009 /* LivePhotoExtractor.swift */; };
-		B2000003000000000000000F /* HardwareVideoCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000F /* HardwareVideoCompressor.swift */; };
-		B20000030000000000000010 /* VideoBitratePlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000010 /* VideoBitratePlanner.swift */; };
-		B20000030000000000000011 /* VideoConcurrencyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000011 /* VideoConcurrencyGate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -594,9 +591,6 @@
 				B2000003000000000000000A /* PerceptualImageCompressor.swift in Sources */,
 				B20000030000000000000008 /* ImageConcurrencyLimiter.swift in Sources */,
 				B20000030000000000000009 /* LivePhotoExtractor.swift in Sources */,
-				B2000003000000000000000F /* HardwareVideoCompressor.swift in Sources */,
-				B20000030000000000000010 /* VideoBitratePlanner.swift in Sources */,
-				B20000030000000000000011 /* VideoConcurrencyGate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
