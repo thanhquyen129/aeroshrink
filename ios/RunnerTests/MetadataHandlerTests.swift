@@ -54,9 +54,18 @@ final class MetadataHandlerTests: XCTestCase {
         let privProps = readProperties(at: privURL)
         let privTiff = privProps[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
         let privExif = privProps[kCGImagePropertyExifDictionary] as? [CFString: Any]
-        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyGPSDictionary]))
-        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyMakerAppleDictionary]))
-        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyIPTCDictionary]))
+        XCTAssertFalse(
+            MetadataHandler.dictionaryHasEntries(privProps[kCGImagePropertyGPSDictionary]),
+            "GPS dictionary must be absent or empty after privacy rewrite"
+        )
+        XCTAssertFalse(
+            MetadataHandler.dictionaryHasEntries(privProps[kCGImagePropertyMakerAppleDictionary]),
+            "MakerApple dictionary must be absent or empty after privacy rewrite"
+        )
+        XCTAssertFalse(
+            MetadataHandler.dictionaryHasEntries(privProps[kCGImagePropertyIPTCDictionary]),
+            "IPTC dictionary must be absent or empty after privacy rewrite"
+        )
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFMake])
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFModel])
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFSoftware])
@@ -204,12 +213,4 @@ final class MetadataHandlerTests: XCTestCase {
         return dict
     }
 
-    private func dictionaryHasEntries(_ value: Any?) -> Bool {
-        guard let value else { return false }
-        if value is NSNull { return false }
-        if let dict = value as? [CFString: Any] { return !dict.isEmpty }
-        if let dict = value as? [String: Any] { return !dict.isEmpty }
-        if let dict = value as? NSDictionary { return dict.count > 0 }
-        return true
-    }
 }

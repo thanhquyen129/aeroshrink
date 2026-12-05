@@ -199,18 +199,14 @@ enum MetadataHandler {
     }
 
     /// ImageIO sometimes materializes empty privacy containers (`{}`) after re-encode; treat those as stripped.
-    private static func dictionaryHasEntries(_ value: Any?) -> Bool {
+    /// Uses CFDictionary APIs because ImageIO property bags often fail Swift `[CFString: Any]` bridging.
+    static func dictionaryHasEntries(_ value: Any?) -> Bool {
         guard let value else { return false }
         if value is NSNull { return false }
-        if let dict = value as? [CFString: Any] {
-            return !dict.isEmpty
+        let cfValue = value as CFTypeRef
+        guard CFGetTypeID(cfValue) == CFDictionaryGetTypeID() else {
+            return true
         }
-        if let dict = value as? [String: Any] {
-            return !dict.isEmpty
-        }
-        if let dict = value as? NSDictionary {
-            return dict.count > 0
-        }
-        return true
+        return CFDictionaryGetCount(unsafeBitCast(cfValue, to: CFDictionary.self)) > 0
     }
 }
