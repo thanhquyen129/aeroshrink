@@ -2,18 +2,18 @@ import Foundation
 
 protocol BatchMediaCompressing: AnyObject, Sendable {
     func compressImage(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult
+    ) async -> EngineCompressionResult
 
     func compressVideo(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult
+    ) async -> EngineCompressionResult
 
     func cancelVideo(taskId: String)
     func cancelAllVideos()
@@ -37,11 +37,11 @@ final class NativeBatchMediaCompressor: BatchMediaCompressing, @unchecked Sendab
     }
 
     func compressImage(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult {
+    ) async -> EngineCompressionResult {
         return await withCheckedContinuation { continuation in
             imageWorkerQueue.async { [imageCompressor] in
                 let result = autoreleasepool {
@@ -58,11 +58,11 @@ final class NativeBatchMediaCompressor: BatchMediaCompressing, @unchecked Sendab
     }
 
     func compressVideo(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult {
+    ) async -> EngineCompressionResult {
         return await videoCompressor.compress(
             request: request,
             originalSizeBytes: originalSizeBytes,
@@ -746,7 +746,7 @@ final class BatchQueueCoordinator: @unchecked Sendable {
             self.emitItemProgress(jobId: job.jobId, itemId: item.itemId, progress: clamped, status: .running)
         }
 
-        let result: CompressionResult
+        let result: EngineCompressionResult
         if item.mediaType == .video {
             result = await mediaCompressor.compressVideo(
                 request: compressionRequest,
@@ -763,7 +763,7 @@ final class BatchQueueCoordinator: @unchecked Sendable {
             )
         }
 
-        // Process Phase 1 CompressionResult
+        // Process Phase 1 EngineCompressionResult
         switch result.status {
         case .skippedNoGain:
             try? database.markItemSkippedNoGain(

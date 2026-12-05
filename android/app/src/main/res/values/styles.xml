@@ -15,4 +15,12 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+
+    <style name="Theme.AeroShrink.ShareTranslucent" parent="@android:style/Theme.Translucent.NoTitleBar" />
+
+    <style name="SharePresetButton" parent="@android:style/Widget.DeviceDefault.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+    </style>
 </resources>

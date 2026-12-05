@@ -679,6 +679,7 @@ class HardwareVideoCompressor(
         originalSizeBytes: Long,
         isCancelled: () -> Boolean,
         onProgress: (Double) -> Unit,
+        privacyPassthroughOnNoGain: Boolean = false,
     ): CompressionResult {
         val startedAt = clockMillis()
         var winningOutput: File? = null
@@ -947,6 +948,25 @@ class HardwareVideoCompressor(
             val bypassSmartSkip = request.preset == CompressionPreset.TARGET_SIZE ||
                 (request.muteAudio && probe.hasAudio && compressedSizeBytes <= originalSizeBytes)
             if (!bypassSmartSkip && PerceptualImageCompressor.shouldSmartSkip(originalSizeBytes, compressedSizeBytes)) {
+                if (privacyPassthroughOnNoGain &&
+                    request.stripPrivacyMetadata &&
+                    VideoMetadataHelper.isOutputPrivacyStripped(candidateFile) &&
+                    compressedSizeBytes <= originalSizeBytes
+                ) {
+                    winningOutput = candidateFile
+                    progressTracker.emitFinalComplete()
+                    return CompressionResult(
+                        taskId = request.taskId,
+                        status = CompressionStatus.SUCCESS,
+                        originalSizeBytes = originalSizeBytes,
+                        compressedSizeBytes = compressedSizeBytes,
+                        durationMs = elapsedSince(startedAt),
+                        errorCode = CompressionErrorCode.NONE,
+                        outputTempPath = candidateFile.absolutePath,
+                        outputMimeType = MimeTypes.VIDEO_MP4,
+                        errorMessage = null,
+                    )
+                }
                 runCatching { candidateFile.delete() }
                 return skippedNoGainResult(
                     taskId = request.taskId,

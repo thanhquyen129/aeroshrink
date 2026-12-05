@@ -61,7 +61,7 @@ struct VideoEncodingPlan: Equatable {
 enum VideoPlanOutcome: Equatable {
     case ready(VideoEncodingPlan)
     case skippedNoGain(String)
-    case failed(CompressionErrorCode, String)
+    case failed(EngineCompressionErrorCode, String)
 }
 
 /// Deterministic bitrate, resolution, frame-rate, and transform-normalization planner
@@ -77,17 +77,17 @@ enum VideoBitratePlanner {
     static let downscaleShortSideTiers: [Int] = [1440, 1080, 720, 540, 480, 360]
 
     static func plan(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         source: VideoSourceDescriptor,
         supportsHardwareHevc: Bool,
         supportsHardwareH264: Bool = true
     ) -> VideoPlanOutcome {
         guard request.mediaType == .video else {
-            return .failed(.unsupportedCodec, "VideoBitratePlanner requires MediaType.video.")
+            return .failed(.unsupportedCodec, "VideoBitratePlanner requires EngineMediaType.video.")
         }
 
         if request.preset == .extractStillOnly {
-            return .failed(.unsupportedCodec, "Preset extractStillOnly is not supported for MediaType.video.")
+            return .failed(.unsupportedCodec, "Preset extractStillOnly is not supported for EngineMediaType.video.")
         }
 
         let codec: EncodedVideoCodecIOS
@@ -102,7 +102,7 @@ enum VideoBitratePlanner {
             }
         case .hevc:
             guard supportsHardwareHevc else {
-                return .failed(.unsupportedCodec, "Explicit OutputFormat.hevc requested, but hardware HEVC encoding is unsupported.")
+                return .failed(.unsupportedCodec, "Explicit EngineOutputFormat.hevc requested, but hardware HEVC encoding is unsupported.")
             }
             codec = .hevc
         case .h264:
@@ -111,7 +111,7 @@ enum VideoBitratePlanner {
             }
             codec = .h264
         case .heic, .webp, .jpeg:
-            return .failed(.unsupportedCodec, "Image OutputFormat \(request.outputFormat) is invalid for MediaType.video.")
+            return .failed(.unsupportedCodec, "Image EngineOutputFormat \(request.outputFormat) is invalid for EngineMediaType.video.")
         }
 
         guard source.naturalSize.width.isFinite,
@@ -260,7 +260,7 @@ enum VideoBitratePlanner {
     /// scaling down `videoBitrateBps` proportionally and re-applying the `0.05 BPP` resolution ladder.
     static func replanPass2ForOvershoot(
         previousPlan: VideoEncodingPlan,
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         source: VideoSourceDescriptor,
         pass1Bytes: Int64,
         targetSizeBytes: Int64
@@ -357,7 +357,7 @@ enum VideoBitratePlanner {
     // MARK: - Private Helpers
 
     private static func planTargetSize(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         source: VideoSourceDescriptor,
         codec: EncodedVideoCodecIOS,
         srcDisplayW: CGFloat,
@@ -369,7 +369,7 @@ enum VideoBitratePlanner {
         normalizedSrcTransform: CGAffineTransform
     ) -> VideoPlanOutcome {
         guard let targetBytes = request.targetSizeBytes, targetBytes > 0 else {
-            return .failed(.corruptedInput, "targetSizeBytes must be > 0 for CompressionPreset.targetSize.")
+            return .failed(.corruptedInput, "targetSizeBytes must be > 0 for EngineCompressionPreset.targetSize.")
         }
 
         if source.originalSizeBytes <= targetBytes &&

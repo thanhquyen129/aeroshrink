@@ -37,7 +37,7 @@ final class MotionAndLivePhotoExtractorTests: XCTestCase {
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
 
         let res = compressor.compress(
-            request: CompressionRequest(
+            request: EngineCompressionRequest(
                 taskId: "ios_static_extract",
                 inputPath: staticURL.path,
                 mediaType: .motionPhoto,

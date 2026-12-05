@@ -35,7 +35,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
         try createSyntheticNoiseJpeg(at: sourceURL, width: 2000, height: 1500, quality: 0.98)
 
         let origSize = try fileSize(at: sourceURL)
-        let req = CompressionRequest(
+        let req = EngineCompressionRequest(
             taskId: "ios_100kb",
             inputPath: sourceURL.path,
             mediaType: .image,
@@ -77,7 +77,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
         let tinySize = try fileSize(at: tinyURL)
 
         let skipRes = compressor.compress(
-            request: CompressionRequest(
+            request: EngineCompressionRequest(
                 taskId: "ios_skip",
                 inputPath: tinyURL.path,
                 mediaType: .image,
@@ -100,7 +100,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
         let corruptURL = tempRoot.appendingPathComponent("corrupt.jpg")
         try Data([0x00, 0x11, 0x22, 0x33]).write(to: corruptURL)
         let corruptRes = compressor.compress(
-            request: CompressionRequest(
+            request: EngineCompressionRequest(
                 taskId: "ios_corrupt",
                 inputPath: corruptURL.path,
                 mediaType: .image,
@@ -120,9 +120,9 @@ final class PerceptualImageCompressorTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: guardUtil.workDirectory.appendingPathComponent("ios_corrupt").path))
 
         // Video/WebP output formats rejected cleanly for images
-        for fmt in [OutputFormat.hevc, .h264, .webp] {
+        for fmt in [EngineOutputFormat.hevc, .h264, .webp] {
             let fmtRes = compressor.compress(
-                request: CompressionRequest(
+                request: EngineCompressionRequest(
                     taskId: "ios_fmt_\(fmt)",
                     inputPath: tinyURL.path,
                     mediaType: .image,
@@ -143,7 +143,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
     }
 
     func testDynamicImageConcurrencyLimiterAdaptsToThermalLevel() async throws {
-        var thermal: DeviceThermalLevel = .nominal
+        var thermal: EngineDeviceThermalLevel = .nominal
         let limiter = ImageConcurrencyLimiter(
             thermalLevelProvider: { thermal },
             maxNominalPermits: 3
@@ -176,7 +176,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
 
         for badTarget in [nil as Int64?, 0, -1024] {
             let res = compressor.compress(
-                request: CompressionRequest(
+                request: EngineCompressionRequest(
                     taskId: "ios_bad_target_\(badTarget ?? -1)",
                     inputPath: sourceURL.path,
                     mediaType: .image,
@@ -197,7 +197,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
 
         // Original already <= targetBytes and stripPrivacyMetadata == false -> .skippedNoGain
         let alreadySmall = compressor.compress(
-            request: CompressionRequest(
+            request: EngineCompressionRequest(
                 taskId: "ios_already_small",
                 inputPath: sourceURL.path,
                 mediaType: .image,
@@ -230,7 +230,7 @@ final class PerceptualImageCompressorTests: XCTestCase {
         var progressCount = 0
 
         let res = compressor.compress(
-            request: CompressionRequest(
+            request: EngineCompressionRequest(
                 taskId: "ios_cancel_mid",
                 inputPath: sourceURL.path,
                 mediaType: .image,
@@ -262,18 +262,18 @@ final class PerceptualImageCompressorTests: XCTestCase {
     func testDynamicImageConcurrencyLimiterCapsFairAtOneAndWakesQueuedWaitersOnNominal() async throws {
         final class StateBox: @unchecked Sendable {
             private let lock = NSLock()
-            var thermal: DeviceThermalLevel = .fair
+            var thermal: EngineDeviceThermalLevel = .fair
             var active = 0
             var maxSeenAtFair = 0
             var queuedStarted = 0
 
-            func getThermal() -> DeviceThermalLevel {
+            func getThermal() -> EngineDeviceThermalLevel {
                 lock.lock()
                 defer { lock.unlock() }
                 return thermal
             }
 
-            func setThermal(_ next: DeviceThermalLevel) {
+            func setThermal(_ next: EngineDeviceThermalLevel) {
                 lock.lock()
                 thermal = next
                 lock.unlock()

@@ -17,7 +17,7 @@ final class ThermalMonitor {
     private let notificationObject: Any?
     private let lock = NSLock()
     private var observerToken: NSObjectProtocol?
-    private var lastEmittedLevel: DeviceThermalLevel?
+    private var lastEmittedLevel: EngineDeviceThermalLevel?
 
     init(
         stateProvider: ThermalStateProviding = ProcessInfoThermalStateProvider(),
@@ -33,11 +33,11 @@ final class ThermalMonitor {
         stopListening()
     }
 
-    func currentThermalLevel() -> DeviceThermalLevel {
+    func currentThermalLevel() -> EngineDeviceThermalLevel {
         return ThermalMonitor.mapThermalState(stateProvider.currentThermalState)
     }
 
-    func startListening(onLevelChanged: @escaping (DeviceThermalLevel) -> Void) {
+    func startListening(onLevelChanged: @escaping (EngineDeviceThermalLevel) -> Void) {
         lock.lock()
         stopListeningLocked()
         lastEmittedLevel = ThermalMonitor.mapThermalState(stateProvider.currentThermalState)
@@ -77,7 +77,7 @@ final class ThermalMonitor {
         lastEmittedLevel = nil
     }
 
-    static func mapThermalState(_ state: ProcessInfo.ThermalState) -> DeviceThermalLevel {
+    static func mapThermalState(_ state: ProcessInfo.ThermalState) -> EngineDeviceThermalLevel {
         switch state {
         case .nominal:
             return .nominal

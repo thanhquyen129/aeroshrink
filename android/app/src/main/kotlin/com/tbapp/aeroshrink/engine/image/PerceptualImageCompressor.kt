@@ -315,6 +315,7 @@ class PerceptualImageCompressor(
         originalSizeBytes: Long,
         isCancelled: () -> Boolean,
         onProgress: (Double) -> Unit,
+        privacyPassthroughOnNoGain: Boolean = false,
     ): CompressionResult {
         val startedAt = clockMillis()
         var winningOutput: File? = null
@@ -389,6 +390,20 @@ class PerceptualImageCompressor(
                     }
                     val outSize = extracted.length()
                     if (shouldSmartSkip(originalSizeBytes, outSize)) {
+                        tryPrivacyPassthroughOnNoGain(
+                            request = request,
+                            originalSizeBytes = originalSizeBytes,
+                            encodedFile = extracted,
+                            workingSourceFile = inputFile,
+                            startedAt = startedAt,
+                            outputExtension = EncodedImageFormat.JPEG.extension,
+                            mimeType = EncodedImageFormat.JPEG.mimeType,
+                            scratchFiles = scratchFiles,
+                            privacyPassthroughOnNoGain = privacyPassthroughOnNoGain,
+                        )?.let { passthrough ->
+                            winningOutput = passthrough.winningFile
+                            return passthrough.result
+                        }
                         return skippedNoGainResult(request.taskId, originalSizeBytes, elapsedSince(startedAt))
                     }
                     if (isCancelled()) {
@@ -489,6 +504,20 @@ class PerceptualImageCompressor(
 
             val outputSize = destFile.length()
             if (shouldSmartSkip(originalSizeBytes, outputSize)) {
+                tryPrivacyPassthroughOnNoGain(
+                    request = request,
+                    originalSizeBytes = originalSizeBytes,
+                    encodedFile = destFile,
+                    workingSourceFile = workingSourceFile,
+                    startedAt = startedAt,
+                    outputExtension = targetFormat.extension,
+                    mimeType = targetFormat.mimeType,
+                    scratchFiles = scratchFiles,
+                    privacyPassthroughOnNoGain = privacyPassthroughOnNoGain,
+                )?.let { passthrough ->
+                    winningOutput = passthrough.winningFile
+                    return passthrough.result
+                }
                 return skippedNoGainResult(request.taskId, originalSizeBytes, elapsedSince(startedAt))
             }
 
@@ -783,6 +812,68 @@ class PerceptualImageCompressor(
     }
 
     private fun elapsedSince(startedAt: Long): Long = (clockMillis() - startedAt).coerceAtLeast(0L)
+
+    private data class PrivacyPassthroughOutcome(
+        val winningFile: File,
+        val result: CompressionResult,
+    )
+
+    private fun tryPrivacyPassthroughOnNoGain(
+        request: CompressionRequest,
+        originalSizeBytes: Long,
+        encodedFile: File,
+        workingSourceFile: File,
+        startedAt: Long,
+        outputExtension: String,
+        mimeType: String,
+        scratchFiles: MutableList<File>,
+        privacyPassthroughOnNoGain: Boolean,
+    ): PrivacyPassthroughOutcome? {
+        if (!privacyPassthroughOnNoGain || !request.stripPrivacyMetadata) {
+            return null
+        }
+        val durationMs = elapsedSince(startedAt)
+        if (MetadataHandler.isImagePrivacyStripped(encodedFile) && encodedFile.length() <= originalSizeBytes) {
+            return PrivacyPassthroughOutcome(
+                winningFile = encodedFile,
+                result = successResult(
+                    taskId = request.taskId,
+                    originalSizeBytes = originalSizeBytes,
+                    compressedSizeBytes = encodedFile.length(),
+                    durationMs = durationMs,
+                    outputFile = encodedFile,
+                    mimeType = mimeType,
+                ),
+            )
+        }
+
+        val rewritten = storageGuard.createTempOutputFile(request.taskId, outputExtension)
+        scratchFiles.add(rewritten)
+        if (encodedFile.absolutePath != rewritten.absolutePath) {
+            runCatching { encodedFile.delete() }
+        }
+        if (!MetadataHandler.rewriteFileWithPrivacyApplied(workingSourceFile, rewritten)) {
+            runCatching { rewritten.delete() }
+            scratchFiles.remove(rewritten)
+            return null
+        }
+        if (!encoder.validateOutputImage(rewritten)) {
+            runCatching { rewritten.delete() }
+            scratchFiles.remove(rewritten)
+            return null
+        }
+        return PrivacyPassthroughOutcome(
+            winningFile = rewritten,
+            result = successResult(
+                taskId = request.taskId,
+                originalSizeBytes = originalSizeBytes,
+                compressedSizeBytes = rewritten.length(),
+                durationMs = durationMs,
+                outputFile = rewritten,
+                mimeType = mimeType,
+            ),
+        )
+    }
 
     private fun successResult(
         taskId: String,

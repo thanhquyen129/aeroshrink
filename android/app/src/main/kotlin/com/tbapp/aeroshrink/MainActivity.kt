@@ -13,6 +13,7 @@ import com.tbapp.aeroshrink.bridge.MediaScannerBridge
 import com.tbapp.aeroshrink.bridge.MediaScannerHostApi
 import com.tbapp.aeroshrink.bridge.TrashConfirmationHost
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
+import com.tbapp.aeroshrink.share.ShareTempSweeper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import java.util.concurrent.atomic.AtomicReference
@@ -26,7 +27,9 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AeroShrinkEngineContainer.getInstance(applicationContext).trashHostRegistry.attach(this)
+        val container = AeroShrinkEngineContainer.getInstance(applicationContext)
+        container.trashHostRegistry.attach(this)
+        ShareTempSweeper.sweep(applicationContext.cacheDir, container.storageGuard)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

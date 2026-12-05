@@ -23,7 +23,7 @@ final class ThermalMonitorTests: XCTestCase {
             notificationObject: tokenObject
         )
 
-        var emitted: [DeviceThermalLevel] = []
+        var emitted: [EngineDeviceThermalLevel] = []
         monitor.startListening { level in
             emitted.append(level)
         }

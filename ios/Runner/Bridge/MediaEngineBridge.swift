@@ -109,7 +109,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
             }
             self.deliverToMain { [weak self] in
                 guard let self = self, !self.isBridgeDisposed() else { return }
-                self.onThermalLevelChanged(level)
+                self.onThermalLevelChanged(EnginePigeonMapper.toPigeon(level))
             }
         }
     }
@@ -142,6 +142,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
         request: CompressionRequest,
         completion: @escaping (Result<CompressionResult, Error>) -> Void
     ) {
+        let engineRequest = EnginePigeonMapper.toEngine(request)
         let startedAt = clockProvider()
 
         if consumeCancellation(taskId: request.taskId) {
@@ -300,8 +301,8 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
                     return
                 }
 
-                let result = await self.videoCompressor.compress(
-                    request: request,
+                let engineResult = await self.videoCompressor.compress(
+                    request: engineRequest,
                     originalSizeBytes: originalSizeBytes,
                     isCancelled: { [weak self] in
                         guard let self = self else { return true }
@@ -315,6 +316,8 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
                         }
                     }
                 )
+
+                let result = EnginePigeonMapper.toPigeon(engineResult)
 
                 // Final atomic cancellation race guard immediately before returning .success
                 if result.status == .success && (self.consumeCancellation(taskId: request.taskId) || self.isBridgeDisposed()) {
@@ -351,7 +354,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
             }
 
             do {
-                let result: CompressionResult = try await self.imageConcurrencyLimiter.withPermit(
+                let engineResult: EngineCompressionResult = try await self.imageConcurrencyLimiter.withPermit(
                     isCancelled: { [weak self] in
                         guard let self = self else { return true }
                         return self.isTaskCancelled(request.taskId) || self.isBridgeDisposed()
@@ -360,7 +363,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
                     await withCheckedContinuation { continuation in
                         self.workerQueue.async {
                             let res = self.imageCompressor.compress(
-                                request: request,
+                                request: engineRequest,
                                 originalSizeBytes: originalSizeBytes,
                                 isCancelled: { [weak self] in
                                     guard let self = self else { return true }
@@ -378,6 +381,8 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
                         }
                     }
                 }
+
+                let result = EnginePigeonMapper.toPigeon(engineResult)
 
                 // Final atomic cancellation race guard immediately before returning .success
                 if result.status == .success && (self.consumeCancellation(taskId: request.taskId) || self.isBridgeDisposed()) {
@@ -452,7 +457,7 @@ final class MediaEngineBridge: MediaEngineHostApi, @unchecked Sendable {
     }
 
     func getThermalLevel() throws -> DeviceThermalLevel {
-        return thermalMonitor.currentThermalLevel()
+        return EnginePigeonMapper.toPigeon(thermalMonitor.currentThermalLevel())
     }
 
     func cleanupAllTempFiles() throws -> Int64 {

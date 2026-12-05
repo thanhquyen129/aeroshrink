@@ -306,23 +306,25 @@ final class MediaScannerBridge: NSObject, MediaScannerHostApi, PHPhotoLibraryCha
         trackTemp(beforeURL)
 
         let taskId = "preview_\(UUID().uuidString.prefix(8))"
-        let compressionRequest = CompressionRequest(
-            taskId: taskId,
-            inputPath: beforeURL.path,
-            mediaType: .image,
-            preset: preset,
-            outputFormat: .autoOptimal,
-            stripPrivacyMetadata: false,
-            targetSizeBytes: nil,
-            maxDimensionPx: nil,
-            muteAudio: false
+        let compressionRequest = EnginePigeonMapper.toEngine(
+            CompressionRequest(
+                taskId: taskId,
+                inputPath: beforeURL.path,
+                mediaType: .image,
+                preset: preset,
+                outputFormat: .autoOptimal,
+                stripPrivacyMetadata: false,
+                targetSizeBytes: nil,
+                maxDimensionPx: nil,
+                muteAudio: false
+            )
         )
-        let outcome = container.imageCompressor.compress(
+        let outcome = EnginePigeonMapper.toPigeon(container.imageCompressor.compress(
             request: compressionRequest,
             originalSizeBytes: fileSize(beforeURL),
             isCancelled: { self.isCancelled(request.assetId) },
             onProgress: { _ in }
-        )
+        ))
         if isCancelled(request.assetId) {
             if let path = outcome.outputTempPath {
                 try? FileManager.default.removeItem(atPath: path)
@@ -370,16 +372,18 @@ final class MediaScannerBridge: NSObject, MediaScannerHostApi, PHPhotoLibraryCha
         _ = try awaitableExport(source: originalURL, output: beforeURL, seconds: seconds)
         trackTemp(beforeURL)
 
-        let compressionRequest = CompressionRequest(
-            taskId: "preview_vid_\(UUID().uuidString.prefix(8))",
-            inputPath: beforeURL.path,
-            mediaType: .video,
-            preset: preset,
-            outputFormat: .autoOptimal,
-            stripPrivacyMetadata: false,
-            targetSizeBytes: nil,
-            maxDimensionPx: nil,
-            muteAudio: false
+        let compressionRequest = EnginePigeonMapper.toEngine(
+            CompressionRequest(
+                taskId: "preview_vid_\(UUID().uuidString.prefix(8))",
+                inputPath: beforeURL.path,
+                mediaType: .video,
+                preset: preset,
+                outputFormat: .autoOptimal,
+                stripPrivacyMetadata: false,
+                targetSizeBytes: nil,
+                maxDimensionPx: nil,
+                muteAudio: false
+            )
         )
         let outcome = awaitableVideoCompress(
             request: compressionRequest,
@@ -419,19 +423,20 @@ final class MediaScannerBridge: NSObject, MediaScannerHostApi, PHPhotoLibraryCha
     }
 
     private func awaitableVideoCompress(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSize: Int64,
         assetId: String
     ) -> CompressionResult {
         let semaphore = DispatchSemaphore(value: 0)
         var outcome: CompressionResult?
         Task {
-            outcome = await container.videoCompressor.compress(
+            let engineOutcome = await container.videoCompressor.compress(
                 request: request,
                 originalSizeBytes: originalSize,
                 isCancelled: { self.isCancelled(assetId) },
                 onProgress: { _ in }
             )
+            outcome = EnginePigeonMapper.toPigeon(engineOutcome)
             semaphore.signal()
         }
         _ = semaphore.wait(timeout: .now() + 180)

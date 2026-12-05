@@ -29,19 +29,19 @@ private final class RecordingSleepProvider: SleepProviding, @unchecked Sendable 
 
 private final class AtomicThermalBox: @unchecked Sendable {
     private let lock = NSLock()
-    private var level: DeviceThermalLevel
+    private var level: EngineDeviceThermalLevel
 
-    init(_ initial: DeviceThermalLevel) {
+    init(_ initial: EngineDeviceThermalLevel) {
         self.level = initial
     }
 
-    func get() -> DeviceThermalLevel {
+    func get() -> EngineDeviceThermalLevel {
         lock.lock()
         defer { lock.unlock() }
         return level
     }
 
-    func set(_ next: DeviceThermalLevel) {
+    func set(_ next: EngineDeviceThermalLevel) {
         lock.lock()
         level = next
         lock.unlock()

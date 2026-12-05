@@ -22,10 +22,10 @@ final class VideoBitratePlannerTests: XCTestCase {
             source: source,
             supportsHardwareHevc: true
         )
-        XCTAssertEqual(stillOutcome, .failed(.unsupportedCodec, "Preset extractStillOnly is not supported for MediaType.video."))
+        XCTAssertEqual(stillOutcome, .failed(.unsupportedCodec, "Preset extractStillOnly is not supported for EngineMediaType.video."))
 
-        // 2. Image OutputFormats (.heic, .webp, .jpeg) rejected for .video
-        for badFormat in [OutputFormat.heic, .webp, .jpeg] {
+        // 2. Image EngineOutputFormats (.heic, .webp, .jpeg) rejected for .video
+        for badFormat in [EngineOutputFormat.heic, .webp, .jpeg] {
             let outcome = VideoBitratePlanner.plan(
                 request: makeRequest(preset: .smartBalance, outputFormat: badFormat),
                 source: source,
@@ -38,7 +38,7 @@ final class VideoBitratePlannerTests: XCTestCase {
             }
         }
 
-        // 3. Explicit OutputFormat.hevc MUST fail with .unsupportedCodec when hardware HEVC is unavailable
+        // 3. Explicit EngineOutputFormat.hevc MUST fail with .unsupportedCodec when hardware HEVC is unavailable
         let explicitHevcUnsupported = VideoBitratePlanner.plan(
             request: makeRequest(preset: .smartBalance, outputFormat: .hevc),
             source: source,
@@ -51,7 +51,7 @@ final class VideoBitratePlannerTests: XCTestCase {
             XCTFail("Expected explicit .hevc to fail when supportsHardwareHevc == false")
         }
 
-        // 4. OutputFormat.autoOptimal auto-fallbacks cleanly to .h264 with 1.55x multiplier
+        // 4. EngineOutputFormat.autoOptimal auto-fallbacks cleanly to .h264 with 1.55x multiplier
         let hevcOutcome = VideoBitratePlanner.plan(
             request: makeRequest(preset: .smartBalance, outputFormat: .autoOptimal),
             source: source,
@@ -434,14 +434,14 @@ final class VideoBitratePlannerTests: XCTestCase {
     }
 
     private func makeRequest(
-        preset: CompressionPreset,
-        outputFormat: OutputFormat = .autoOptimal,
+        preset: EngineCompressionPreset,
+        outputFormat: EngineOutputFormat = .autoOptimal,
         stripPrivacy: Bool = false,
         targetSizeBytes: Int64? = nil,
         maxDimensionPx: Int64? = nil,
         muteAudio: Bool = false
-    ) -> CompressionRequest {
-        return CompressionRequest(
+    ) -> EngineCompressionRequest {
+        return EngineCompressionRequest(
             taskId: "test_plan",
             inputPath: "/tmp/input.mp4",
             mediaType: .video,

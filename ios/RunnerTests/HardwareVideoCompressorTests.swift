@@ -150,7 +150,7 @@ final class HardwareVideoCompressorTests: XCTestCase {
     }
 
     func testVideoConcurrencyGateBusyThermalReleaseAndReset() {
-        var thermal: DeviceThermalLevel = .nominal
+        var thermal: EngineDeviceThermalLevel = .nominal
         let gate = VideoConcurrencyGate(thermalLevelProvider: { thermal })
 
         XCTAssertEqual(VideoConcurrencyGate.maxConcurrentVideos, 1)
@@ -214,7 +214,7 @@ final class HardwareVideoCompressorTests: XCTestCase {
         let fakeURL = tempRoot.appendingPathComponent("fake_video.mp4")
         try? Data(repeating: 0xAB, count: 2_048).write(to: fakeURL)
 
-        let request = CompressionRequest(
+        let request = EngineCompressionRequest(
             taskId: "fake_corrupt",
             inputPath: fakeURL.path,
             mediaType: .video,
@@ -257,7 +257,7 @@ final class HardwareVideoCompressorTests: XCTestCase {
         let fakeURL = tempRoot.appendingPathComponent("thermal.mp4")
         try? Data(repeating: 0x01, count: 1_024).write(to: fakeURL)
 
-        let request = CompressionRequest(
+        let request = EngineCompressionRequest(
             taskId: "thermal_video",
             inputPath: fakeURL.path,
             mediaType: .video,
@@ -279,7 +279,7 @@ final class HardwareVideoCompressorTests: XCTestCase {
         XCTAssertEqual(result.errorCode, .thermalThrottled)
     }
 
-    func testCompressRejectsImageOutputFormatForVideo() async {
+    func testCompressRejectsImageEngineOutputFormatForVideo() async {
         let storage = StorageGuard(
             workParentDirectory: tempRoot,
             diskSpaceProvider: StubDiskSpaceProvider { 100_000_000 }
@@ -292,7 +292,7 @@ final class HardwareVideoCompressorTests: XCTestCase {
         let fakeURL = tempRoot.appendingPathComponent("fmt.mp4")
         try? Data(repeating: 0x02, count: 512).write(to: fakeURL)
 
-        let request = CompressionRequest(
+        let request = EngineCompressionRequest(
             taskId: "bad_fmt",
             inputPath: fakeURL.path,
             mediaType: .video,

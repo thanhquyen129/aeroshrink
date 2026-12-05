@@ -29,14 +29,14 @@ final class BatchThermalController: @unchecked Sendable {
     static let secondCooldownSeconds: Int64 = 15
     private static let nanosecondsPerSecond: UInt64 = 1_000_000_000
 
-    private let thermalProvider: @Sendable () -> DeviceThermalLevel
+    private let thermalProvider: @Sendable () -> EngineDeviceThermalLevel
     private let sleepProvider: SleepProviding
     private let processorCount: Int
     private let lock = NSLock()
     private var cooldownSecondsRemaining: Int64 = 0
 
     init(
-        thermalProvider: @escaping @Sendable () -> DeviceThermalLevel,
+        thermalProvider: @escaping @Sendable () -> EngineDeviceThermalLevel,
         sleepProvider: SleepProviding = TaskSleepProvider(),
         processorCount: Int = ProcessInfo.processInfo.processorCount
     ) {

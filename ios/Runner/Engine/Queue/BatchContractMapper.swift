@@ -3,9 +3,9 @@ import Foundation
 /// Zero-overhead bidirectional mapper between Phase 2 `Batch*` Pigeon types,
 /// Phase 1 `MediaEngineApi` types, and canonical SQLite string tokens.
 enum BatchContractMapper {
-    // MARK: - MediaType
+    // MARK: - EngineMediaType
 
-    static func toPhase1MediaType(_ type: BatchMediaType) -> MediaType {
+    static func toPhase1MediaType(_ type: BatchMediaType) -> EngineMediaType {
         switch type {
         case .image: return .image
         case .video: return .video
@@ -31,7 +31,7 @@ enum BatchContractMapper {
 
     // MARK: - Preset
 
-    static func toPhase1Preset(_ preset: BatchPreset) -> CompressionPreset {
+    static func toPhase1Preset(_ preset: BatchPreset) -> EngineCompressionPreset {
         switch preset {
         case .maxClarity: return .maxClarity
         case .smartBalance: return .smartBalance
@@ -61,9 +61,9 @@ enum BatchContractMapper {
         }
     }
 
-    // MARK: - OutputFormat
+    // MARK: - EngineOutputFormat
 
-    static func toPhase1OutputFormat(_ format: BatchOutputFormat) -> OutputFormat {
+    static func toPhase1OutputFormat(_ format: BatchOutputFormat) -> EngineOutputFormat {
         switch format {
         case .autoOptimal: return .autoOptimal
         case .hevc: return .hevc
@@ -169,7 +169,7 @@ enum BatchContractMapper {
 
     // MARK: - ErrorCode
 
-    static func toBatchErrorCode(_ code: CompressionErrorCode) -> BatchErrorCode {
+    static func toBatchErrorCode(_ code: EngineCompressionErrorCode) -> BatchErrorCode {
         switch code {
         case .none: return .none
         case .insufficientStorage: return .insufficientStorage
@@ -220,7 +220,7 @@ enum BatchContractMapper {
 
     // MARK: - ThermalState
 
-    static func toBatchThermalState(_ level: DeviceThermalLevel) -> BatchThermalState {
+    static func toBatchThermalState(_ level: EngineDeviceThermalLevel) -> BatchThermalState {
         switch level {
         case .nominal: return .nominal
         case .fair: return .fair
@@ -229,7 +229,7 @@ enum BatchContractMapper {
         }
     }
 
-    static func toDeviceThermalLevel(_ state: BatchThermalState) -> DeviceThermalLevel {
+    static func toEngineDeviceThermalLevel(_ state: BatchThermalState) -> EngineDeviceThermalLevel {
         switch state {
         case .nominal: return .nominal
         case .fair: return .fair
@@ -260,14 +260,14 @@ enum BatchContractMapper {
         }
     }
 
-    // MARK: - Phase 1 CompressionRequest Builder
+    // MARK: - Phase 1 EngineCompressionRequest Builder
 
     static func makeCompressionRequest(
         job: StoredBatchJob,
         item: StoredBatchItem,
         inputPath: String
-    ) -> CompressionRequest {
-        return CompressionRequest(
+    ) -> EngineCompressionRequest {
+        return EngineCompressionRequest(
             taskId: item.itemId,
             inputPath: inputPath,
             mediaType: toPhase1MediaType(item.mediaType),

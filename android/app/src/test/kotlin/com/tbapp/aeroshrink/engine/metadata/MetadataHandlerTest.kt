@@ -158,6 +158,30 @@ class MetadataHandlerTest {
         assertTrue(outIcc[0].contentEquals(iccChunk))
     }
 
+    @Test
+    fun rewriteFileWithPrivacyApplied_stripsGpsAndPreservesOrientation() {
+        val sourceFile = File(tempFolder.root, "rewrite_source.jpg").apply {
+            writeBytes(minimalValid1x1Jpeg())
+        }
+        ExifInterface(sourceFile.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_MAKE, "Samsung")
+            setAttribute(ExifInterface.TAG_MODEL, "Galaxy S24")
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            setLatLong(21.0285, 105.8542)
+            saveAttributes()
+        }
+        val destFile = File(tempFolder.root, "rewrite_dest.jpg")
+        assertTrue(MetadataHandler.rewriteFileWithPrivacyApplied(sourceFile, destFile))
+
+        val destExif = ExifInterface(destFile.absolutePath)
+        assertNull(destExif.latLong)
+        assertNull(destExif.getAttribute(ExifInterface.TAG_MAKE))
+        assertEquals(
+            ExifInterface.ORIENTATION_ROTATE_90.toString(),
+            destExif.getAttribute(ExifInterface.TAG_ORIENTATION),
+        )
+    }
+
     private fun injectApp2ChunksIntoJpeg(baseJpeg: ByteArray, chunks: List<ByteArray>): ByteArray {
         return injectSegmentsIntoJpeg(baseJpeg, chunks.map { 0xE2 to it })
     }

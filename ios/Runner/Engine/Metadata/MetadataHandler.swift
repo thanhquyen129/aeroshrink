@@ -124,7 +124,7 @@ enum MetadataHandler {
         pixelsAlreadyOriented: Bool
     ) -> Bool {
         let tempCopy = sourceURL.deletingLastPathComponent()
-            .appendingPathComponent("meta_\(UUID().uuidString).jpg")
+            .appendingPathComponent("meta_\(UUID().uuidString).tmp")
         defer { try? FileManager.default.removeItem(at: tempCopy) }
 
         let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
@@ -134,41 +134,25 @@ enum MetadataHandler {
             return false
         }
 
-        let normalizedOrientation: Int = pixelsAlreadyOriented
-            ? 1
-            : sourceOrientation(from: source, imageIndex: 0)
+        let destProps = buildDestinationProperties(
+            from: source,
+            imageIndex: 0,
+            stripPrivacyMetadata: stripPrivacyMetadata,
+            pixelsAlreadyOriented: pixelsAlreadyOriented
+        )
 
-        let targetMetadata: CGMutableImageMetadata
-        var copyOptions: [CFString: Any] = [
-            kCGImageDestinationMergeMetadata: false,
-        ]
-
-        if stripPrivacyMetadata {
-            targetMetadata = CGImageMetadataCreateMutable()
-            copyOptions[kCGImageMetadataShouldExcludeGPS] = true
-            copyOptions[kCGImageMetadataShouldExcludeXMP] = true
-        } else if let srcMeta = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
-                  let mutableCopy = CGImageMetadataCreateMutableCopy(srcMeta) {
-            targetMetadata = mutableCopy
-        } else {
-            targetMetadata = CGImageMetadataCreateMutable()
+        guard CGImageDestinationAddImageFromSource(dest, source, 0, destProps as CFDictionary) else {
+            return false
         }
-
-        CGImageMetadataRegisterNamespaceForPrefix(
-            targetMetadata,
-            kCGImageMetadataNamespaceTIFF,
-            kCGImageMetadataPrefixTIFF,
-            nil
+        attachHdrGainMapIfEligible(
+            from: source,
+            to: dest,
+            imageIndex: 0,
+            stripPrivacyMetadata: stripPrivacyMetadata,
+            didResize: false,
+            sourceOrientation: sourceOrientation(from: source, imageIndex: 0)
         )
-        CGImageMetadataSetValueWithPath(
-            targetMetadata,
-            nil,
-            "tiff:Orientation" as CFString,
-            "\(normalizedOrientation)" as CFString
-        )
-        copyOptions[kCGImageDestinationMetadata] = targetMetadata
-
-        guard CGImageDestinationCopyImageSource(dest, source, copyOptions as CFDictionary, nil) else {
+        guard CGImageDestinationFinalize(dest) else {
             return false
         }
 
@@ -181,5 +165,27 @@ enum MetadataHandler {
         } catch {
             return false
         }
+    }
+
+    static func isImagePrivacyStripped(at url: URL) -> Bool {
+        let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+            return false
+        }
+        if props[kCGImagePropertyGPSDictionary] != nil { return false }
+        if props[kCGImagePropertyMakerAppleDictionary] != nil { return false }
+        if props[kCGImagePropertyIPTCDictionary] != nil { return false }
+
+        if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            if tiff[kCGImagePropertyTIFFMake] != nil { return false }
+            if tiff[kCGImagePropertyTIFFModel] != nil { return false }
+            if tiff[kCGImagePropertyTIFFSoftware] != nil { return false }
+        }
+        if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            if exif[kCGImagePropertyExifLensModel] != nil { return false }
+            if exif[kCGImagePropertyExifBodySerialNumber] != nil { return false }
+        }
+        return true
     }
 }

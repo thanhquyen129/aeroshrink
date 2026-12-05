@@ -26,7 +26,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
     static let vfrDropJitterToleranceSeconds: Double = 0.0015
 
     private let storageGuard: StorageGuard
-    private let thermalLevelProvider: () -> DeviceThermalLevel
+    private let thermalLevelProvider: () -> EngineDeviceThermalLevel
     private let clockProvider: () -> Date
     private let uptimeProvider: () -> TimeInterval
     private let fileManager: FileManager
@@ -38,7 +38,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
     init(
         storageGuard: StorageGuard,
-        thermalLevelProvider: @escaping () -> DeviceThermalLevel = {
+        thermalLevelProvider: @escaping () -> EngineDeviceThermalLevel = {
             ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState)
         },
         clockProvider: @escaping () -> Date = { Date() },
@@ -70,7 +70,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
     static func shouldSmartSkip(
         originalSizeBytes: Int64,
         compressedSizeBytes: Int64,
-        preset: CompressionPreset,
+        preset: EngineCompressionPreset,
         muteAudio: Bool,
         sourceHasAudio: Bool
     ) -> Bool {
@@ -91,6 +91,29 @@ final class HardwareVideoCompressor: @unchecked Sendable {
             return false
         }
         return savedBytes * 10 < originalSizeBytes
+    }
+
+    static func isOutputPrivacyStripped(at url: URL) -> Bool {
+        let asset = AVURLAsset(url: url)
+        let metadata: [AVMetadataItem]
+        if #available(iOS 16.0, *) {
+            metadata = (try? asset.load(.metadata)) ?? asset.metadata
+        } else {
+            metadata = asset.metadata
+        }
+        for item in metadata {
+            guard let key = item.commonKey?.rawValue ?? item.identifier?.rawValue else { continue }
+            let lower = key.lowercased()
+            if lower.contains("location") { return false }
+            if lower == "model" || lower == "make" || lower.contains("cameramodel") { return false }
+        }
+        if let iso = metadata.first(where: {
+            ($0.key as? String)?.lowercased().contains("location") == true
+                || $0.identifier?.rawValue.lowercased().contains("location") == true
+        }) {
+            if iso.stringValue?.isEmpty == false { return false }
+        }
+        return true
     }
 
     /// Clamps AAC writer inputs to Core Audio–safe channel counts (`1..2`) and sample rates (`44100` / `48000`).
@@ -139,11 +162,11 @@ final class HardwareVideoCompressor: @unchecked Sendable {
     }
 
     func compress(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult {
+    ) async -> EngineCompressionResult {
         let startedAt = clockProvider()
         var winningOutputURL: URL?
         var scratchURLs: [URL] = []
@@ -175,7 +198,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
                 originalSizeBytes: originalSizeBytes,
                 durationMs: elapsedMs(since: startedAt),
                 errorCode: .unsupportedCodec,
-                errorMessage: "Preset \(request.preset) or MediaType \(request.mediaType) is unsupported by HardwareVideoCompressor."
+                errorMessage: "Preset \(request.preset) or EngineMediaType \(request.mediaType) is unsupported by HardwareVideoCompressor."
             )
         }
         switch request.outputFormat {
@@ -185,7 +208,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
                 originalSizeBytes: originalSizeBytes,
                 durationMs: elapsedMs(since: startedAt),
                 errorCode: .unsupportedCodec,
-                errorMessage: "Image OutputFormat \(request.outputFormat) is unsupported for MediaType.video."
+                errorMessage: "Image EngineOutputFormat \(request.outputFormat) is unsupported for EngineMediaType.video."
             )
         case .hevc, .h264, .autoOptimal:
             break
@@ -197,7 +220,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
                 originalSizeBytes: originalSizeBytes,
                 durationMs: elapsedMs(since: startedAt),
                 errorCode: .corruptedInput,
-                errorMessage: "targetSizeBytes must be > 0 for CompressionPreset.targetSize."
+                errorMessage: "targetSizeBytes must be > 0 for EngineCompressionPreset.targetSize."
             )
         }
 
@@ -562,6 +585,24 @@ final class HardwareVideoCompressor: @unchecked Sendable {
             muteAudio: request.muteAudio,
             sourceHasAudio: sourceDescriptor.hasAudio
         ) {
+            if request.privacyPassthroughOnNoGain,
+               request.stripPrivacyMetadata,
+               HardwareVideoCompressor.isOutputPrivacyStripped(at: candidateURL),
+               candidateSizeBytes <= originalSizeBytes {
+                winningOutputURL = candidateURL
+                onProgress(1.0)
+                return EngineCompressionResult(
+                    taskId: request.taskId,
+                    status: .success,
+                    originalSizeBytes: originalSizeBytes,
+                    compressedSizeBytes: candidateSizeBytes,
+                    durationMs: elapsedMs(since: startedAt),
+                    errorCode: .none,
+                    outputTempPath: candidateURL.path,
+                    outputMimeType: activePlan.codec.mimeType,
+                    errorMessage: nil
+                )
+            }
             try? fileManager.removeItem(at: candidateURL)
             return skippedNoGainResult(
                 taskId: request.taskId,
@@ -583,7 +624,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
         winningOutputURL = candidateURL
         onProgress(1.0)
-        return CompressionResult(
+        return EngineCompressionResult(
             taskId: request.taskId,
             status: .success,
             originalSizeBytes: originalSizeBytes,
@@ -600,7 +641,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
     private func runSingleTranscodePass(
         taskId: String,
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         inspected: InspectedVideoAsset,
         plan: VideoEncodingPlan,
         outputURL: URL,
@@ -819,7 +860,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
     private enum VideoPipelineSetupOutcome {
         case configured(AVAssetReaderOutput, AVAssetWriterInput, Bool)
-        case failed(CompressionErrorCode, String)
+        case failed(EngineCompressionErrorCode, String)
     }
 
     private func configureVideoPipeline(
@@ -1178,7 +1219,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
     }
 
     private struct InspectionFailure: Error {
-        let code: CompressionErrorCode
+        let code: EngineCompressionErrorCode
         let message: String
     }
 
@@ -1568,7 +1609,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         return max(0, Int64(clockProvider().timeIntervalSince(startDate) * 1_000.0))
     }
 
-    private func mapNSErrorToErrorCode(_ nsError: NSError, fallback: CompressionErrorCode) -> CompressionErrorCode {
+    private func mapNSErrorToErrorCode(_ nsError: NSError, fallback: EngineCompressionErrorCode) -> EngineCompressionErrorCode {
         if nsError.domain == NSCocoaErrorDomain {
             if nsError.code == NSFileWriteOutOfSpaceError {
                 return .insufficientStorage
@@ -1599,8 +1640,8 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         originalSizeBytes: Int64,
         durationMs: Int64,
         message: String
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .skippedNoGain,
             originalSizeBytes: originalSizeBytes,
@@ -1618,8 +1659,8 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         originalSizeBytes: Int64,
         durationMs: Int64,
         message: String
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .cancelled,
             originalSizeBytes: originalSizeBytes,
@@ -1636,9 +1677,9 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         taskId: String,
         originalSizeBytes: Int64,
         durationMs: Int64,
-        level: DeviceThermalLevel
-    ) -> CompressionResult {
-        return CompressionResult(
+        level: EngineDeviceThermalLevel
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .thermalPaused,
             originalSizeBytes: originalSizeBytes,
@@ -1655,10 +1696,10 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         taskId: String,
         originalSizeBytes: Int64,
         durationMs: Int64,
-        errorCode: CompressionErrorCode,
+        errorCode: EngineCompressionErrorCode,
         errorMessage: String
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .failed,
             originalSizeBytes: originalSizeBytes,
@@ -1677,8 +1718,8 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 private enum SinglePassOutcome {
     case completed
     case cancelled(String)
-    case thermalThrottled(DeviceThermalLevel)
-    case failed(CompressionErrorCode, String)
+    case thermalThrottled(EngineDeviceThermalLevel)
+    case failed(EngineCompressionErrorCode, String)
 }
 
 /// Coordinates serial `videoWriterQueue` and `audioWriterQueue` completion, mid-run cancellation,
@@ -1688,14 +1729,14 @@ private final class TranscodeSessionCoordinator: @unchecked Sendable {
     private enum AbortReason {
         case none
         case cancelled
-        case thermal(DeviceThermalLevel)
-        case failed(CompressionErrorCode, String)
+        case thermal(EngineDeviceThermalLevel)
+        case failed(EngineCompressionErrorCode, String)
     }
 
     private let lock = NSLock()
     private let reader: AVAssetReader
     private let writer: AVAssetWriter
-    private let errorMapper: (NSError, CompressionErrorCode) -> CompressionErrorCode
+    private let errorMapper: (NSError, EngineCompressionErrorCode) -> EngineCompressionErrorCode
 
     private var videoWorker: VideoStreamWorker?
     private var audioWorker: AudioStreamWorker?
@@ -1711,7 +1752,7 @@ private final class TranscodeSessionCoordinator: @unchecked Sendable {
         reader: AVAssetReader,
         writer: AVAssetWriter,
         hasAudioStream: Bool,
-        errorMapper: @escaping (NSError, CompressionErrorCode) -> CompressionErrorCode
+        errorMapper: @escaping (NSError, EngineCompressionErrorCode) -> EngineCompressionErrorCode
     ) {
         self.reader = reader
         self.writer = writer
@@ -1766,7 +1807,7 @@ private final class TranscodeSessionCoordinator: @unchecked Sendable {
         }
     }
 
-    func abortForThermal(_ level: DeviceThermalLevel) {
+    func abortForThermal(_ level: EngineDeviceThermalLevel) {
         var shouldWakeWorkers = false
         var vWorker: VideoStreamWorker?
         var aWorker: AudioStreamWorker?
@@ -1786,7 +1827,7 @@ private final class TranscodeSessionCoordinator: @unchecked Sendable {
         }
     }
 
-    func abortWithFailure(code: CompressionErrorCode, message: String) {
+    func abortWithFailure(code: EngineCompressionErrorCode, message: String) {
         var shouldWakeWorkers = false
         var vWorker: VideoStreamWorker?
         var aWorker: AudioStreamWorker?
@@ -1933,7 +1974,7 @@ private final class VideoStreamWorker: @unchecked Sendable {
     private let progressRangeEnd: Double
     private let isExternalCancelled: @Sendable () -> Bool
     private let uptimeProvider: () -> TimeInterval
-    private let thermalLevelProvider: () -> DeviceThermalLevel
+    private let thermalLevelProvider: () -> EngineDeviceThermalLevel
     private let onProgress: @Sendable (Double) -> Void
     private weak var coordinator: TranscodeSessionCoordinator?
 
@@ -1957,7 +1998,7 @@ private final class VideoStreamWorker: @unchecked Sendable {
         progressRangeEnd: Double,
         isExternalCancelled: @escaping @Sendable () -> Bool,
         uptimeProvider: @escaping () -> TimeInterval,
-        thermalLevelProvider: @escaping () -> DeviceThermalLevel,
+        thermalLevelProvider: @escaping () -> EngineDeviceThermalLevel,
         onProgress: @escaping @Sendable (Double) -> Void,
         coordinator: TranscodeSessionCoordinator
     ) {

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#F5F5F5"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/share_sheet_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/share_sheet_title"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/share_preset_header"
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/share_preset_zalo"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_zalo_hd" />
+
+    <Button
+        android:id="@+id/share_preset_whatsapp"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_whatsapp" />
+
+    <Button
+        android:id="@+id/share_preset_messenger"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_messenger_gmail" />
+
+    <Button
+        android:id="@+id/share_preset_gov100"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_gov_100" />
+
+    <Button
+        android:id="@+id/share_preset_gov200"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_gov_200" />
+
+    <Button
+        android:id="@+id/share_preset_custom"
+        style="@style/SharePresetButton"
+        android:text="@string/share_preset_custom" />
+
+    <LinearLayout
+        android:id="@+id/share_custom_target_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/share_custom_target_kb"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/share_custom_target_hint"
+            android:inputType="number"
+            android:maxLines="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/share_custom_target_unit" />
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/share_strip_gps_checkbox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:checked="true"
+        android:text="@string/share_strip_gps_label" />
+
+    <ProgressBar
+        android:id="@+id/share_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:max="100"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/share_progress_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/share_action_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/share_action_cancel" />
+
+        <Button
+            android:id="@+id/share_action_share"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="@string/share_action_share" />
+    </LinearLayout>
+</LinearLayout>

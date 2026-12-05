@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_sheet_title">AeroShrink Share</string>
+    <string name="share_preset_header">Choose a preset</string>
+    <string name="share_preset_zalo_hd">Zalo HD Sharp (default)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Gov form (≤100 KB)</string>
+    <string name="share_preset_gov_200">Gov form (≤200 KB)</string>
+    <string name="share_preset_custom">Custom target size</string>
+    <string name="share_custom_target_hint">Target size</string>
+    <string name="share_custom_target_unit">KB</string>
+    <string name="share_error_custom_target">Enter a custom target size greater than 0 KB.</string>
+    <string name="share_strip_gps_label">Strip GPS and camera info</string>
+    <string name="share_action_share">Share</string>
+    <string name="share_action_cancel">Cancel</string>
+    <string name="share_progress_format">Compressing… %1$d%%</string>
+    <string name="share_chooser_title">Share compressed media</string>
+    <string name="share_error_no_content">No media to share.</string>
+    <string name="share_error_no_output">No shareable output was produced.</string>
+    <string name="share_error_generic">Share compression failed.</string>
+</resources>

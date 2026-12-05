@@ -18,6 +18,10 @@ import UIKit
     let container = AeroShrinkEngineContainer.shared
     container.overnightTaskManager.registerBackgroundTask()
 
+    if let url = launchOptions?[.url] as? URL {
+      _ = handleShareHandoffURL(url)
+    }
+
     if let controller = window?.rootViewController as? FlutterViewController {
       let messenger = controller.binaryMessenger
 
@@ -44,6 +48,38 @@ import UIKit
     }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if handleShareHandoffURL(url) {
+      return true
+    }
+    return super.application(app, open: url, options: options)
+  }
+
+  private func handleShareHandoffURL(_ url: URL) -> Bool {
+    guard url.scheme == AeroShrinkAppGroup.urlScheme,
+          url.host == "share-handoff",
+          let token = url.pathComponents.last,
+          !token.isEmpty,
+          token != "/" else {
+      return false
+    }
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self,
+            let root = self.window?.rootViewController else { return }
+      let overlay = ShareHandoffOverlayViewController(token: token)
+      var presenter = root
+      while let presented = presenter.presentedViewController {
+        presenter = presented
+      }
+      presenter.present(overlay, animated: true)
+    }
+    return true
   }
 
   override func applicationWillTerminate(_ application: UIApplication) {

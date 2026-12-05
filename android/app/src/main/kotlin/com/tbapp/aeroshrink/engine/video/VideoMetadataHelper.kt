@@ -1,5 +1,6 @@
 package com.tbapp.aeroshrink.engine.video
 
+import android.media.MediaMetadataRetriever
 import androidx.annotation.OptIn
 import androidx.media3.common.Metadata
 import androidx.media3.common.util.UnstableApi
@@ -11,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -243,5 +245,22 @@ object VideoMetadataHelper {
             return false
         }
         return PRIVACY_MDTA_TOKENS.any { token -> normalized.contains(token) }
+    }
+
+    /** True when container metadata has no ISO 6709 location string (share privacy passthrough check). */
+    fun isOutputPrivacyStripped(outputFile: File): Boolean {
+        if (!outputFile.exists() || outputFile.length() <= 0L) {
+            return false
+        }
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(outputFile.absolutePath)
+            val location = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
+            location.isNullOrBlank()
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 }

@@ -73,11 +73,11 @@ final class PerceptualImageCompressor {
     }
 
     func compress(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: () -> Bool,
         onProgress: UnitClosure
-    ) -> CompressionResult {
+    ) -> EngineCompressionResult {
         let startedAt = clockProvider()
         var winningOutput: URL?
         var scratchURLs: [URL] = []
@@ -114,7 +114,7 @@ final class PerceptualImageCompressor {
                     originalSizeBytes: originalSizeBytes,
                     durationMs: elapsedMs(since: startedAt),
                     errorCode: .unsupportedCodec,
-                    errorMessage: "OutputFormat \(request.outputFormat) is not supported for iOS images."
+                    errorMessage: "EngineOutputFormat \(request.outputFormat) is not supported for iOS images."
                 )
             }
 
@@ -170,6 +170,19 @@ final class PerceptualImageCompressor {
                         originalSizeBytes: originalSizeBytes,
                         compressedSizeBytes: outSize
                     ) {
+                        if let passthrough = tryPrivacyPassthroughOnNoGain(
+                            request: request,
+                            originalSizeBytes: originalSizeBytes,
+                            encodedURL: extracted,
+                            workingSourceURL: workingURL,
+                            startedAt: startedAt,
+                            outputExtension: inspection.outputExtension,
+                            mimeType: inspection.outputMimeType,
+                            scratchURLs: &scratchURLs,
+                            winningOutput: &winningOutput
+                        ) {
+                            return passthrough
+                        }
                         return skippedNoGainResult(request.taskId, originalSizeBytes, elapsedMs(since: startedAt))
                     }
                     if isCancelled() {
@@ -287,6 +300,20 @@ final class PerceptualImageCompressor {
                 originalSizeBytes: originalSizeBytes,
                 compressedSizeBytes: outputSize
             ) {
+                if let passthrough = tryPrivacyPassthroughOnNoGain(
+                    request: request,
+                    originalSizeBytes: originalSizeBytes,
+                    encodedURL: destURL,
+                    workingSourceURL: workingURL,
+                    startedAt: startedAt,
+                    outputExtension: targetFormat.fileExtension,
+                    mimeType: targetFormat.mimeType,
+                    scratchURLs: &scratchURLs,
+                    winningOutput: &winningOutput
+                ) {
+                    onProgress(1.0)
+                    return passthrough
+                }
                 return skippedNoGainResult(request.taskId, originalSizeBytes, elapsedMs(since: startedAt))
             }
 
@@ -310,7 +337,7 @@ final class PerceptualImageCompressor {
     typealias UnitClosure = (Double) -> Void
 
     private func runTargetSizeSearch(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         workingURL: URL,
         sourceWidth: Int,
         sourceHeight: Int,
@@ -321,7 +348,7 @@ final class PerceptualImageCompressor {
         scratchURLs: inout [URL],
         isCancelled: () -> Bool,
         onProgress: UnitClosure
-    ) -> (result: CompressionResult, winningURL: URL?) {
+    ) -> (result: EngineCompressionResult, winningURL: URL?) {
         let originalLongEdge = max(sourceWidth, sourceHeight)
         let currentLongEdge: Int? = {
             if let reqMax = request.maxDimensionPx, reqMax > 0 {
@@ -657,7 +684,7 @@ final class PerceptualImageCompressor {
         return size
     }
 
-    private func resolveOutputFormat(_ format: OutputFormat) -> EncodedImageFormatIOS? {
+    private func resolveOutputFormat(_ format: EngineOutputFormat) -> EncodedImageFormatIOS? {
         switch format {
         case .autoOptimal, .heic:
             return heicSupportedProvider() ? .heic : .jpeg
@@ -668,7 +695,7 @@ final class PerceptualImageCompressor {
         }
     }
 
-    private func presetProfile(preset: CompressionPreset, requestMaxDimension: Int64?) -> (Int, Int?) {
+    private func presetProfile(preset: EngineCompressionPreset, requestMaxDimension: Int64?) -> (Int, Int?) {
         let customMax = requestMaxDimension.flatMap { $0 > 0 ? Int($0) : nil }
         switch preset {
         case .maxClarity:
@@ -688,6 +715,67 @@ final class PerceptualImageCompressor {
         return max(0, Int64(clockProvider().timeIntervalSince(startDate) * 1000))
     }
 
+    private func tryPrivacyPassthroughOnNoGain(
+        request: EngineCompressionRequest,
+        originalSizeBytes: Int64,
+        encodedURL: URL,
+        workingSourceURL: URL,
+        startedAt: Date,
+        outputExtension: String,
+        mimeType: String,
+        scratchURLs: inout [URL],
+        winningOutput: inout URL?
+    ) -> EngineCompressionResult? {
+        guard request.privacyPassthroughOnNoGain, request.stripPrivacyMetadata else {
+            return nil
+        }
+        let durationMs = elapsedMs(since: startedAt)
+        if MetadataHandler.isImagePrivacyStripped(at: encodedURL),
+           let size = fileSize(at: encodedURL),
+           size <= originalSizeBytes {
+            winningOutput = encodedURL
+            return successResult(
+                taskId: request.taskId,
+                originalSizeBytes: originalSizeBytes,
+                compressedSizeBytes: size,
+                durationMs: durationMs,
+                outputURL: encodedURL,
+                mimeType: mimeType
+            )
+        }
+
+        guard let rewritten = try? storageGuard.createTempOutputFile(
+            taskId: request.taskId,
+            extension: outputExtension
+        ) else {
+            return nil
+        }
+        scratchURLs.append(rewritten)
+        if encodedURL.path != rewritten.path {
+            try? fileManager.removeItem(at: encodedURL)
+        }
+        guard MetadataHandler.rewriteImageFileWithPrivacyApplied(
+            sourceURL: workingSourceURL,
+            destinationURL: rewritten,
+            stripPrivacyMetadata: true,
+            pixelsAlreadyOriented: false
+        ), validateOutputImage(at: rewritten), MetadataHandler.isImagePrivacyStripped(at: rewritten),
+              let outSize = fileSize(at: rewritten) else {
+            try? fileManager.removeItem(at: rewritten)
+            scratchURLs.removeAll { $0.path == rewritten.path }
+            return nil
+        }
+        winningOutput = rewritten
+        return successResult(
+            taskId: request.taskId,
+            originalSizeBytes: originalSizeBytes,
+            compressedSizeBytes: outSize,
+            durationMs: durationMs,
+            outputURL: rewritten,
+            mimeType: mimeType
+        )
+    }
+
     private func successResult(
         taskId: String,
         originalSizeBytes: Int64,
@@ -695,8 +783,8 @@ final class PerceptualImageCompressor {
         durationMs: Int64,
         outputURL: URL,
         mimeType: String
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .success,
             originalSizeBytes: originalSizeBytes,
@@ -713,8 +801,8 @@ final class PerceptualImageCompressor {
         _ taskId: String,
         _ originalSizeBytes: Int64,
         _ durationMs: Int64
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .skippedNoGain,
             originalSizeBytes: originalSizeBytes,
@@ -731,8 +819,8 @@ final class PerceptualImageCompressor {
         _ taskId: String,
         _ originalSizeBytes: Int64,
         _ durationMs: Int64
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .cancelled,
             originalSizeBytes: originalSizeBytes,
@@ -749,10 +837,10 @@ final class PerceptualImageCompressor {
         taskId: String,
         originalSizeBytes: Int64,
         durationMs: Int64,
-        errorCode: CompressionErrorCode,
+        errorCode: EngineCompressionErrorCode,
         errorMessage: String
-    ) -> CompressionResult {
-        return CompressionResult(
+    ) -> EngineCompressionResult {
+        return EngineCompressionResult(
             taskId: taskId,
             status: .failed,
             originalSizeBytes: originalSizeBytes,

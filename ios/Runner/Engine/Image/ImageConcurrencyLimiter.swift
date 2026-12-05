@@ -106,12 +106,12 @@ actor ImageConcurrencyLimiter {
         }
     }
 
-    private let thermalLevelProvider: @Sendable () -> DeviceThermalLevel
+    private let thermalLevelProvider: @Sendable () -> EngineDeviceThermalLevel
     private let maxNominalPermits: Int
     private let state = WaiterState()
 
     init(
-        thermalLevelProvider: @escaping @Sendable () -> DeviceThermalLevel,
+        thermalLevelProvider: @escaping @Sendable () -> EngineDeviceThermalLevel,
         maxNominalPermits: Int = ImageConcurrencyLimiter.defaultNominalConcurrency()
     ) {
         self.thermalLevelProvider = thermalLevelProvider
@@ -208,7 +208,7 @@ actor ImageConcurrencyLimiter {
         return Self.limit(for: thermalLevelProvider(), maxNominal: maxNominalPermits)
     }
 
-    private static func limit(for level: DeviceThermalLevel, maxNominal: Int) -> Int {
+    private static func limit(for level: EngineDeviceThermalLevel, maxNominal: Int) -> Int {
         switch level {
         case .nominal:
             return maxNominal

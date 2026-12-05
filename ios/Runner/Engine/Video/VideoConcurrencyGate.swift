@@ -3,7 +3,7 @@ import Foundation
 enum VideoGateAcquisitionResult: Equatable {
     case acquired
     case busy(activeTaskId: String)
-    case thermalThrottled(DeviceThermalLevel)
+    case thermalThrottled(EngineDeviceThermalLevel)
 }
 
 /// Thread-safe non-blocking concurrency gate enforcing `maxConcurrentVideos = 1`
@@ -12,10 +12,10 @@ final class VideoConcurrencyGate: @unchecked Sendable {
     static let maxConcurrentVideos = 1
 
     private let lock = NSLock()
-    private let thermalLevelProvider: () -> DeviceThermalLevel
+    private let thermalLevelProvider: () -> EngineDeviceThermalLevel
     private var activeTaskId: String?
 
-    init(thermalLevelProvider: @escaping () -> DeviceThermalLevel) {
+    init(thermalLevelProvider: @escaping () -> EngineDeviceThermalLevel) {
         self.thermalLevelProvider = thermalLevelProvider
     }
 
@@ -85,7 +85,7 @@ final class VideoConcurrencyGate: @unchecked Sendable {
         return activeTaskId
     }
 
-    func currentThermalLevel() -> DeviceThermalLevel {
+    func currentThermalLevel() -> EngineDeviceThermalLevel {
         return thermalLevelProvider()
     }
 

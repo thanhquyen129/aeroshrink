@@ -153,11 +153,11 @@ private final class InstrumentedFakeMediaCompressor: BatchMediaCompressing, @unc
     }
 
     func compressImage(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult {
+    ) async -> EngineCompressionResult {
         lock.lock()
         activeImages += 1
         maxImages = max(maxImages, activeImages)
@@ -174,17 +174,17 @@ private final class InstrumentedFakeMediaCompressor: BatchMediaCompressing, @unc
             try? await Task.sleep(nanoseconds: delayNs)
         }
         if isCancelled() {
-            return CompressionResult(taskId: request.taskId, status: .cancelled, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .none, outputTempPath: nil, outputMimeType: nil, errorMessage: "Cancelled")
+            return EngineCompressionResult(taskId: request.taskId, status: .cancelled, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .none, outputTempPath: nil, outputMimeType: nil, errorMessage: "Cancelled")
         }
 
         onProgress(0.5)
         guard let tempURL = try? storageGuard.createTempOutputFile(taskId: request.taskId, extension: "heic") else {
-            return CompressionResult(taskId: request.taskId, status: .failed, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .unknown, outputTempPath: nil, outputMimeType: nil, errorMessage: "Temp failed")
+            return EngineCompressionResult(taskId: request.taskId, status: .failed, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .unknown, outputTempPath: nil, outputMimeType: nil, errorMessage: "Temp failed")
         }
         let compressedBytes = max(128, originalSizeBytes / 2)
         try? Data(repeating: 0xAA, count: 256).write(to: tempURL)
         onProgress(1.0)
-        return CompressionResult(
+        return EngineCompressionResult(
             taskId: request.taskId,
             status: .success,
             originalSizeBytes: originalSizeBytes,
@@ -198,11 +198,11 @@ private final class InstrumentedFakeMediaCompressor: BatchMediaCompressing, @unc
     }
 
     func compressVideo(
-        request: CompressionRequest,
+        request: EngineCompressionRequest,
         originalSizeBytes: Int64,
         isCancelled: @escaping @Sendable () -> Bool,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async -> CompressionResult {
+    ) async -> EngineCompressionResult {
         lock.lock()
         activeVideos += 1
         maxVideos = max(maxVideos, activeVideos)
@@ -219,17 +219,17 @@ private final class InstrumentedFakeMediaCompressor: BatchMediaCompressing, @unc
             try? await Task.sleep(nanoseconds: delayNs)
         }
         if isCancelled() {
-            return CompressionResult(taskId: request.taskId, status: .cancelled, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .none, outputTempPath: nil, outputMimeType: nil, errorMessage: "Cancelled")
+            return EngineCompressionResult(taskId: request.taskId, status: .cancelled, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .none, outputTempPath: nil, outputMimeType: nil, errorMessage: "Cancelled")
         }
 
         onProgress(0.5)
         guard let tempURL = try? storageGuard.createTempOutputFile(taskId: request.taskId, extension: "mp4") else {
-            return CompressionResult(taskId: request.taskId, status: .failed, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .unknown, outputTempPath: nil, outputMimeType: nil, errorMessage: "Temp failed")
+            return EngineCompressionResult(taskId: request.taskId, status: .failed, originalSizeBytes: originalSizeBytes, compressedSizeBytes: 0, durationMs: 5, errorCode: .unknown, outputTempPath: nil, outputMimeType: nil, errorMessage: "Temp failed")
         }
         let compressedBytes = max(512, originalSizeBytes / 2)
         try? Data(repeating: 0xBB, count: 512).write(to: tempURL)
         onProgress(1.0)
-        return CompressionResult(
+        return EngineCompressionResult(
             taskId: request.taskId,
             status: .success,
             originalSizeBytes: originalSizeBytes,

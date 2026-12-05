@@ -1,5 +1,9 @@
 package com.tbapp.aeroshrink.engine.metadata
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileInputStream
@@ -443,4 +447,101 @@ object MetadataHandler {
             false
         }
     }
+
+    /**
+     * Returns true when no GPS coordinates or camera-identifying EXIF tags remain.
+     */
+    fun isImagePrivacyStripped(file: File): Boolean {
+        val exif = runCatching { ExifInterface(file.absolutePath) }.getOrNull() ?: return true
+        if (exif.latLong != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_GPS_LONGITUDE) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_MAKE) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_MODEL) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_LENS_MAKE) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_LENS_MODEL) != null) return false
+        if (exif.getAttribute(ExifInterface.TAG_SOFTWARE) != null) return false
+        return true
+    }
+
+    /**
+     * Writes a privacy-stripped duplicate of [source] to [dest] without sharing GPS from the original.
+     * JPEG: byte-copy plus segment/tag scrubbing; other raster formats: high-quality re-encode (Q=92).
+     */
+    fun rewriteFileWithPrivacyApplied(source: File, dest: File): Boolean {
+        if (!source.exists() || !source.isFile || source.length() <= 0L) {
+            return false
+        }
+        val parent = dest.parentFile
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return false
+        }
+        return try {
+            if (isJpegFile(source)) {
+                source.copyTo(dest, overwrite = true)
+                val iccChunks = extractJpegIccProfileChunks(source)
+                applyMetadata(
+                    sourceFile = source,
+                    destFile = dest,
+                    stripPrivacyMetadata = true,
+                    pixelsAlreadyOriented = false,
+                    cachedJpegIccChunks = iccChunks,
+                )
+                isImagePrivacyStripped(dest)
+            } else {
+                if (dest.exists()) {
+                    dest.delete()
+                }
+                reencodeRasterWithPrivacyStrip(source, dest)
+            }
+        } catch (t: Throwable) {
+            runCatching { dest.delete() }
+            false
+        }
+    }
+
+    private fun reencodeRasterWithPrivacyStrip(source: File, dest: File): Boolean {
+        val outputExt = dest.extension.ifBlank { source.extension }.lowercase()
+        val compressFormat = when {
+            outputExt == "png" -> Bitmap.CompressFormat.PNG
+            outputExt == "webp" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
+            else -> Bitmap.CompressFormat.JPEG
+        }
+        val quality = if (compressFormat == Bitmap.CompressFormat.PNG) 100 else PRIVACY_REENCODE_QUALITY
+
+        var bitmap: Bitmap? = null
+        try {
+            bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val imageSource = ImageDecoder.createSource(source)
+                ImageDecoder.decodeBitmap(imageSource) { decoder, _, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            } else {
+                BitmapFactory.decodeFile(source.absolutePath)
+            } ?: return false
+
+            FileOutputStream(dest).use { out ->
+                if (!bitmap.compress(compressFormat, quality, out)) {
+                    return false
+                }
+            }
+            applyMetadata(
+                sourceFile = source,
+                destFile = dest,
+                stripPrivacyMetadata = true,
+                pixelsAlreadyOriented = true,
+                cachedJpegIccChunks = emptyList(),
+            )
+            return isImagePrivacyStripped(dest)
+        } finally {
+            bitmap?.recycle()
+        }
+    }
+
+    private const val PRIVACY_REENCODE_QUALITY = 92
 }
