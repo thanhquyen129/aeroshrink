@@ -30,8 +30,8 @@ final class SharePipeline {
         let thermal = { ThermalMonitor.mapThermalState(ProcessInfo.processInfo.thermalState) }
         self.imageCompressor = PerceptualImageCompressor(storageGuard: guardInstance)
         self.imageLimiter = ImageConcurrencyLimiter(
-            maxNominalPermits: 1,
-            thermalLevelProvider: thermal
+            thermalLevelProvider: thermal,
+            maxNominalPermits: 1
         )
         self.videoCompressor = HardwareVideoCompressor(
             storageGuard: guardInstance,
