@@ -182,9 +182,9 @@ enum MetadataHandler {
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
             return false
         }
-        if props[kCGImagePropertyGPSDictionary] != nil { return false }
-        if props[kCGImagePropertyMakerAppleDictionary] != nil { return false }
-        if props[kCGImagePropertyIPTCDictionary] != nil { return false }
+        if dictionaryHasEntries(props[kCGImagePropertyGPSDictionary]) { return false }
+        if dictionaryHasEntries(props[kCGImagePropertyMakerAppleDictionary]) { return false }
+        if dictionaryHasEntries(props[kCGImagePropertyIPTCDictionary]) { return false }
 
         if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
             if tiff[kCGImagePropertyTIFFMake] != nil { return false }
@@ -194,6 +194,22 @@ enum MetadataHandler {
         if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
             if exif[kCGImagePropertyExifLensModel] != nil { return false }
             if exif[kCGImagePropertyExifBodySerialNumber] != nil { return false }
+        }
+        return true
+    }
+
+    /// ImageIO sometimes materializes empty privacy containers (`{}`) after re-encode; treat those as stripped.
+    private static func dictionaryHasEntries(_ value: Any?) -> Bool {
+        guard let value else { return false }
+        if value is NSNull { return false }
+        if let dict = value as? [CFString: Any] {
+            return !dict.isEmpty
+        }
+        if let dict = value as? [String: Any] {
+            return !dict.isEmpty
+        }
+        if let dict = value as? NSDictionary {
+            return dict.count > 0
         }
         return true
     }

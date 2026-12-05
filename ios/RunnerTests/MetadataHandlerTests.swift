@@ -54,9 +54,9 @@ final class MetadataHandlerTests: XCTestCase {
         let privProps = readProperties(at: privURL)
         let privTiff = privProps[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
         let privExif = privProps[kCGImagePropertyExifDictionary] as? [CFString: Any]
-        XCTAssertNil(privProps[kCGImagePropertyGPSDictionary])
-        XCTAssertNil(privProps[kCGImagePropertyMakerAppleDictionary])
-        XCTAssertNil(privProps[kCGImagePropertyIPTCDictionary])
+        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyGPSDictionary]))
+        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyMakerAppleDictionary]))
+        XCTAssertFalse(dictionaryHasEntries(privProps[kCGImagePropertyIPTCDictionary]))
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFMake])
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFModel])
         XCTAssertNil(privTiff?[kCGImagePropertyTIFFSoftware])
@@ -202,5 +202,14 @@ final class MetadataHandlerTests: XCTestCase {
             return [:]
         }
         return dict
+    }
+
+    private func dictionaryHasEntries(_ value: Any?) -> Bool {
+        guard let value else { return false }
+        if value is NSNull { return false }
+        if let dict = value as? [CFString: Any] { return !dict.isEmpty }
+        if let dict = value as? [String: Any] { return !dict.isEmpty }
+        if let dict = value as? NSDictionary { return dict.count > 0 }
+        return true
     }
 }
