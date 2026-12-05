@@ -141,9 +141,8 @@ enum MetadataHandler {
             pixelsAlreadyOriented: pixelsAlreadyOriented
         )
 
-        guard CGImageDestinationAddImageFromSource(dest, source, 0, destProps as CFDictionary) else {
-            return false
-        }
+        // CGImageDestinationAddImageFromSource returns Void on current SDKs — do not `guard` it as Bool.
+        CGImageDestinationAddImageFromSource(dest, source, 0, destProps as CFDictionary)
         attachHdrGainMapIfEligible(
             from: source,
             to: dest,
