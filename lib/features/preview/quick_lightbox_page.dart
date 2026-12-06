@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/generated/media_scanner_api.g.dart';
 import '../../l10n/aeroshrink_strings.dart';
+import '../../theme/aeroshrink_palette.dart';
 import '../bloat_radar/bloat_radar_controller.dart';
 import '../bloat_radar/bloat_score.dart';
 import '../bloat_radar/format_bytes.dart';
@@ -85,14 +86,13 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
   @override
   Widget build(BuildContext context) {
     final s = AeroShrinkStrings.of(context);
+    final palette = AeroShrinkPalette.of(context);
     final header = _header;
     final selected = c.selectedIds.contains(widget.assetId);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: palette.viewerBackground,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
         title: Text(
           header?.displayName ?? widget.assetId,
           maxLines: 1,
@@ -113,9 +113,13 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : _errorKey != null
                     ? Center(
-                        child: Text(
-                          s.text(_errorKey!),
-                          style: const TextStyle(color: Colors.white70),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            s.text(_errorKey!),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: palette.viewerForeground),
+                          ),
                         ),
                       )
                     : _isVideo
@@ -123,15 +127,16 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
                             bytes: _previewBytes,
                             durationMs: header?.durationMs ?? 0,
                             durationLabel: s.lightboxDuration,
+                            palette: palette,
                           )
                         : InteractiveViewer(
                             minScale: 1,
                             maxScale: 4,
                             child: Center(
                               child: _previewBytes == null
-                                  ? const Icon(
+                                  ? Icon(
                                       Icons.broken_image_outlined,
-                                      color: Colors.white54,
+                                      color: palette.viewerMuted,
                                       size: 64,
                                     )
                                   : Image.memory(
@@ -141,42 +146,55 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
                             ),
                           ),
           ),
-          if (header != null) _MetadataStrip(header: header, strings: s),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white54),
+          Material(
+            color: palette.sheetSurface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header != null) _MetadataStrip(header: header, strings: s),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () => c.toggleSelection(widget.assetId),
+                          child: Text(
+                            selected ? s.deselectItem : s.selectItem,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          onPressed: header == null
+                              ? null
+                              : () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => BeforeAfterPreviewPage(
+                                        scanner: c.scannerGateway,
+                                        assetId: widget.assetId,
+                                        kind: header.kind,
+                                        preset: c.preset,
+                                      ),
+                                    ),
+                                  );
+                                },
+                          child: Text(
+                            s.compareBeforeAfter,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                     ),
-                    onPressed: () => c.toggleSelection(widget.assetId),
-                    child: Text(selected ? s.deselectItem : s.selectItem),
                   ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: header == null
-                        ? null
-                        : () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => BeforeAfterPreviewPage(
-                                  scanner: c.scannerGateway,
-                                  assetId: widget.assetId,
-                                  kind: header.kind,
-                                  preset: c.preset,
-                                ),
-                              ),
-                            );
-                          },
-                    child: Text(s.compareBeforeAfter),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -190,11 +208,13 @@ class _VideoPoster extends StatelessWidget {
     required this.bytes,
     required this.durationMs,
     required this.durationLabel,
+    required this.palette,
   });
 
   final Uint8List? bytes;
   final int durationMs;
   final String durationLabel;
+  final AeroShrinkPalette palette;
 
   @override
   Widget build(BuildContext context) {
@@ -207,19 +227,32 @@ class _VideoPoster extends StatelessWidget {
         if (bytes != null)
           Image.memory(bytes!, fit: BoxFit.contain)
         else
-          const ColoredBox(color: Colors.black26),
-        const Center(
-          child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 72),
+          ColoredBox(color: palette.viewerScrim),
+        Center(
+          child: Icon(
+            Icons.play_circle_fill,
+            color: palette.viewerMuted,
+            size: 72,
+          ),
         ),
         Positioned(
           right: 16,
           bottom: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            color: Colors.black54,
-            child: Text(
-              '$durationLabel $mm:$ss',
-              style: const TextStyle(color: Colors.white),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.viewerScrim,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text(
+                '$durationLabel $mm:$ss',
+                style: aeroFigures(
+                  color: palette.viewerForeground,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),
@@ -252,24 +285,33 @@ class _MetadataStrip extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      color: const Color(0xFF111111),
+      color: AeroShrinkPalette.of(context).sheetSurface,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: DefaultTextStyle(
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
+        style: TextStyle(
+          color: AeroShrinkPalette.of(context).textSecondary,
+          fontSize: 13,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               header.displayName,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: AeroShrinkPalette.of(context).textPrimary,
                 fontWeight: FontWeight.w600,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 4),
-            Text(formatBytes(header.sizeBytes)),
+            Text(
+              formatBytes(header.sizeBytes),
+              style: aeroFigures(
+                color: AeroShrinkPalette.of(context).textPrimary,
+                fontSize: 13,
+              ),
+            ),
             Text('${strings.lightboxResolution}: $resolution'),
             Text('${strings.lightboxCaptured}: $date'),
             Text('${strings.lightboxAlbum}: $album'),

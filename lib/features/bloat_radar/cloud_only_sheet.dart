@@ -25,14 +25,20 @@ Future<CloudOnlyChoice?> showCloudOnlySheet(BuildContext context) {
                 onPressed: () => Navigator.of(context).pop(
                   CloudOnlyChoice.skipCloudAndShrinkLocal,
                 ),
-                child: Text(s.cloudOnlySkip),
+                child: Text(
+                  s.cloudOnlySkip,
+                  textAlign: TextAlign.center,
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(
                   CloudOnlyChoice.showDownloadHelp,
                 ),
-                child: Text(s.cloudOnlyHelp),
+                child: Text(
+                  s.cloudOnlyHelp,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),

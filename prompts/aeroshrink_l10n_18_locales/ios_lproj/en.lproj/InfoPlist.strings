@@ -1,0 +1,2 @@
+"NSPhotoLibraryUsageDescription" = "AeroShrink accesses only selected photos and videos for on-device hardware compression.";
+"NSPhotoLibraryAddUsageDescription" = "AeroShrink saves compressed media back to original albums while keeping capture dates and metadata.";

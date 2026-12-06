@@ -63,6 +63,77 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
                     prefs.edit().putString(AppLocaleContextWrapper.KEY_OVERRIDE, value).apply()
                     result.success(null)
                 }
+                "getRadarViewMode" -> {
+                    result.success(prefs.getString(AppLocaleContextWrapper.KEY_RADAR_VIEW, "list") ?: "list")
+                }
+                "setRadarViewMode" -> {
+                    val value = call.arguments as? String ?: "list"
+                    val stored = if (value == "thumb") "thumb" else "list"
+                    prefs.edit().putString(AppLocaleContextWrapper.KEY_RADAR_VIEW, stored).apply()
+                    result.success(null)
+                }
+                "getThemeOverride" -> {
+                    val mode = prefs.getString(KEY_THEME_OVERRIDE, "") ?: ""
+                    if (mode != "light" && mode != "dark") {
+                        result.success(null)
+                    } else {
+                        result.success(
+                            mapOf(
+                                "mode" to mode,
+                                "expiresAtMs" to prefs.getLong(KEY_THEME_EXPIRES, 0L),
+                            ),
+                        )
+                    }
+                }
+                "setThemeOverride" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val mode = args?.get("mode") as? String
+                    val expires = (args?.get("expiresAtMs") as? Number)?.toLong()
+                    if (mode != "light" && mode != "dark" || expires == null) {
+                        prefs.edit().remove(KEY_THEME_OVERRIDE).remove(KEY_THEME_EXPIRES).apply()
+                    } else {
+                        prefs.edit()
+                            .putString(KEY_THEME_OVERRIDE, mode)
+                            .putLong(KEY_THEME_EXPIRES, expires)
+                            .apply()
+                    }
+                    result.success(null)
+                }
+                "getDeviceSummary" -> {
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    val versionName = info.versionName ?: "0"
+                    val versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        info.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        info.versionCode.toLong()
+                    }
+                    result.success(
+                        mapOf(
+                            "version" to "$versionName+$versionCode",
+                            "os" to "Android ${android.os.Build.VERSION.RELEASE}",
+                            "model" to (android.os.Build.MODEL ?: "unknown"),
+                        ),
+                    )
+                }
+                "openMailto" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val recipient = args?.get("recipient") as? String ?: ""
+                    val subject = args?.get("subject") as? String ?: ""
+                    val body = args?.get("body") as? String ?: ""
+                    try {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:")
+                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(recipient))
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
+                            putExtra(android.content.Intent.EXTRA_TEXT, body)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -204,5 +275,7 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
     companion object {
         private const val REQUEST_CODE_OS_TRASH = 0x5A31
         private const val LOCALE_CHANNEL = "com.tbapp.aeroshrink/locale"
+        private const val KEY_THEME_OVERRIDE = "theme_override"
+        private const val KEY_THEME_EXPIRES = "theme_override_expires_at_ms"
     }
 }

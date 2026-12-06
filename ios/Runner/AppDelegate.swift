@@ -1,3 +1,4 @@
+import Darwin
 import Flutter
 import UIKit
 
@@ -65,6 +66,72 @@ import UIKit
           let value = call.arguments as? String ?? "system"
           defaults?.set(value, forKey: "app_locale_override")
           result(nil)
+        case "getRadarViewMode":
+          let saved = defaults?.string(forKey: "radar_view_mode") ?? "list"
+          result(saved == "thumb" ? "thumb" : "list")
+        case "setRadarViewMode":
+          let value = call.arguments as? String ?? "list"
+          defaults?.set(value == "thumb" ? "thumb" : "list", forKey: "radar_view_mode")
+          result(nil)
+        case "getThemeOverride":
+          let mode = defaults?.string(forKey: "theme_override") ?? ""
+          if mode != "light" && mode != "dark" {
+            result(nil)
+          } else {
+            let expires = defaults?.object(forKey: "theme_override_expires_at_ms") as? NSNumber
+            result([
+              "mode": mode,
+              "expiresAtMs": expires?.int64Value ?? 0,
+            ])
+          }
+        case "setThemeOverride":
+          if let args = call.arguments as? [String: Any],
+             let mode = args["mode"] as? String,
+             mode == "light" || mode == "dark",
+             let expires = args["expiresAtMs"] as? NSNumber {
+            defaults?.set(mode, forKey: "theme_override")
+            defaults?.set(expires.int64Value, forKey: "theme_override_expires_at_ms")
+          } else {
+            defaults?.removeObject(forKey: "theme_override")
+            defaults?.removeObject(forKey: "theme_override_expires_at_ms")
+          }
+          result(nil)
+        case "getDeviceSummary":
+          let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+          let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+          var systemInfo = utsname()
+          uname(&systemInfo)
+          let model = withUnsafePointer(to: &systemInfo.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(validatingUTF8: $0) ?? "unknown" }
+          }
+          result([
+            "version": "\(version)+\(build)",
+            "os": "iOS \(UIDevice.current.systemVersion)",
+            "model": model,
+          ])
+        case "openMailto":
+          guard let args = call.arguments as? [String: Any],
+                let recipient = args["recipient"] as? String,
+                !recipient.isEmpty else {
+            result(false)
+            return
+          }
+          let subject = args["subject"] as? String ?? ""
+          let body = args["body"] as? String ?? ""
+          var components = URLComponents()
+          components.scheme = "mailto"
+          components.path = recipient
+          components.queryItems = [
+            URLQueryItem(name: "subject", value: subject),
+            URLQueryItem(name: "body", value: body),
+          ]
+          guard let url = components.url else {
+            result(false)
+            return
+          }
+          UIApplication.shared.open(url, options: [:]) { success in
+            result(success)
+          }
         default:
           result(FlutterMethodNotImplemented)
         }

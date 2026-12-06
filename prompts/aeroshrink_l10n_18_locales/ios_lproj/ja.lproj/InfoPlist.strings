@@ -1,0 +1,2 @@
+"NSPhotoLibraryUsageDescription" = "AeroShrink は選択した写真・動画のみを読み込み、端末内ハードウェアで圧縮します。";
+"NSPhotoLibraryAddUsageDescription" = "圧縮後のメディアを撮影日とメタデータを保持したまま元のアルバムへ保存します。";

@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.tbapp.aeroshrink.bridge.BatchMediaType
+import com.tbapp.aeroshrink.engine.common.StorageFailureSignals
 import com.tbapp.aeroshrink.bridge.IntentSenderConfirmationResult
 import com.tbapp.aeroshrink.bridge.SafetyNetItemMapping
 import com.tbapp.aeroshrink.bridge.SafetyNetTrashStatus
@@ -59,6 +60,7 @@ data class GalleryCommitOutcome(
     val resolvedMimeType: String? = null,
     val effectiveDateTakenMs: Long = 0L,
     val errorMessage: String? = null,
+    val insufficientStorage: Boolean = false,
 )
 
 data class TrashExecutionOutcome(
@@ -681,9 +683,11 @@ class AndroidGalleryCommitter(
         } catch (t: Throwable) {
             // Mandatory rollback: zero orphan IS_PENDING rows on failure.
             runCatching { mediaStorePort.deletePendingRow(insertedUri) }
+            val message = t.message ?: "Atomic gallery commit failed."
             return GalleryCommitOutcome(
                 success = false,
-                errorMessage = t.message ?: "Atomic gallery commit failed.",
+                errorMessage = message,
+                insufficientStorage = StorageFailureSignals.isOutOfSpace(message),
             )
         }
     }
@@ -728,9 +732,11 @@ class AndroidGalleryCommitter(
                 )
             }
         } catch (t: Throwable) {
+            val message = t.message ?: "Legacy gallery commit failed."
             GalleryCommitOutcome(
                 success = false,
-                errorMessage = t.message ?: "Legacy gallery commit failed.",
+                errorMessage = message,
+                insufficientStorage = StorageFailureSignals.isOutOfSpace(message),
             )
         }
     }

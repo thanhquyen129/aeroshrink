@@ -175,7 +175,15 @@ class AeroShrinkErrorMapper {
         lower.contains('sqlite_constraint_primarykey')) {
       return 'errGalleryCommitFailed';
     }
-    if (lower.contains('insufficient storage')) return 'errInsufficientStorage';
+    if (lower.contains('insufficient storage') ||
+        lower.contains('no space left') ||
+        lower.contains('enospc') ||
+        lower.contains('not enough space')) {
+      return 'errInsufficientStorage';
+    }
+    if (lower.contains('drifted') || lower.contains('output validation')) {
+      return 'errValidationFailed';
+    }
     if (lower.contains('permission denied') ||
         lower.contains('access_media_location') ||
         lower.contains('access original')) {

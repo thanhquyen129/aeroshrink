@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/generated/batch_queue_api.g.dart';
 import '../../l10n/aeroshrink_strings.dart';
+import '../../theme/aeroshrink_palette.dart';
 import '../batch_queue/batch_queue_repository.dart';
 import '../bloat_radar/format_bytes.dart';
 
@@ -13,6 +14,7 @@ class SafetyNetHistorySheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AeroShrinkStrings.of(context);
+    final palette = AeroShrinkPalette.of(context);
     final records = repository.safetyNetHistory;
     final now = DateTime.now().millisecondsSinceEpoch;
     return DraggableScrollableSheet(
@@ -22,18 +24,38 @@ class SafetyNetHistorySheet extends StatelessWidget {
       maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Material(
+          color: palette.sheetSurface,
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Text(
                   s.safetyNetTitle,
                   style: Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  Theme.of(context).platform == TargetPlatform.iOS
+                      ? s.trashLocationIos
+                      : s.trashLocationAndroid,
+                  key: const Key('trash-location-hint'),
+                  textAlign: TextAlign.center,
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: palette.textSecondary, fontSize: 13),
                 ),
               ),
               Expanded(
                 child: records.isEmpty
-                    ? const Center(child: Text('—'))
+                    ? Center(
+                        child: Text(
+                          '—',
+                          style: TextStyle(color: palette.textSecondary),
+                        ),
+                      )
                     : ListView.builder(
                         controller: scrollController,
                         itemCount: records.length,
@@ -49,12 +71,19 @@ class SafetyNetHistorySheet extends StatelessWidget {
                                 formatBytes(r.totalBytesSaved),
                                 '${r.filesCommitted}',
                               ),
+                              style: aeroFigures(
+                                color: palette.textPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             subtitle: Text(
                               s.safetyRowSubtitle(
                                 _statusLabel(s, r.trashStatus),
                                 '$daysLeft',
                               ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             onTap: () async {
                               await repository.loadSafetyNetMappings(r.jobId);
@@ -74,9 +103,20 @@ class SafetyNetHistorySheet extends StatelessWidget {
                                         final m = mappings[i];
                                         return ListTile(
                                           dense: true,
-                                          title: Text(m.displayName),
+                                          title: Text(
+                                            m.displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                           subtitle: Text(
                                             '${formatBytes(m.originalSizeBytes)} → ${formatBytes(m.compressedSizeBytes)}',
+                                            style: aeroFigures(
+                                              color: AeroShrinkPalette.of(
+                                                context,
+                                              ).textSecondary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         );
                                       },

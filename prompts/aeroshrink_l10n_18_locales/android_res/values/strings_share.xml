@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink Share</string>
+    <string name="share_preset_header">Choose a preset</string>
+    <string name="share_preset_zalo_hd">HD Sharp (default)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">ID / Form (≤100 KB)</string>
+    <string name="share_preset_gov_200">ID / Form (≤200 KB)</string>
+    <string name="share_preset_custom">Custom target size</string>
+    <string name="share_custom_target_hint">Target size</string>
+    <string name="share_error_custom_target">Enter a target size greater than 0 KB.</string>
+    <string name="share_strip_gps_label">Strip GPS and camera info</string>
+    <string name="share_action_share">Share</string>
+    <string name="share_action_cancel">Cancel</string>
+    <string name="share_progress_format">Compressing… %1$d%%</string>
+    <string name="share_chooser_title">Share compressed media</string>
+    <string name="share_error_no_content">No media to share.</string>
+    <string name="share_error_no_output">No shareable output was produced.</string>
+    <string name="share_error_generic">Share compression failed.</string>
+    <string name="share_error_insufficient_storage">Not enough storage to prepare shared media.</string>
+    <string name="share_error_copy_failed">Failed to copy shared file.</string>
+    <string name="share_error_unsupported_type">This file type is not supported.</string>
+    <string name="share_error_mix_media">Cannot mix images and video in one share session.</string>
+    <string name="share_error_one_video">Share one video at a time.</string>
+    <string name="share_error_too_many_images">Too many images (max %1$d per share).</string>
+    <string name="share_error_item_failed">Compression failed: %1$s.</string>
+    <string name="share_error_gps_failed">Could not strip GPS. Sharing blocked to protect your location.</string>
+    <string name="notify_channel_progress">Compression Progress</string>
+    <string name="notify_channel_progress_desc">Shows live progress while AeroShrink compresses media in the background.</string>
+    <string name="notify_channel_summary">Compression &amp; Overnight Summaries</string>
+    <string name="notify_channel_summary_desc">Notifies when Overnight Smart Shrink finishes or pauses for thermal safety.</string>
+    <string name="notify_title_running">AeroShrink Compressing</string>
+    <string name="notify_title_paused">AeroShrink Paused</string>
+    <string name="notify_body_running">%1$d / %2$d • Freed %3$s</string>
+    <string name="notify_body_paused">Paused • %1$d / %2$d • Freed %3$s</string>
+    <string name="notify_body_preparing">Preparing smart compression…</string>
+    <string name="notify_action_resume">Resume</string>
+    <string name="notify_action_pause">Pause</string>
+    <string name="notify_action_stop">Stop</string>
+    <string name="notify_thermal_title">AeroShrink Thermal Protection</string>
+    <string name="notify_thermal_body">Device is warm. AeroShrink paused and saved your progress safely.</string>
+    <string name="notify_morning_title">Overnight Smart Shrink Complete</string>
+    <string name="notify_morning_body">Overnight Shrink freed %1$s GB across %2$d file(s) — quality preserved.</string>
+</resources>

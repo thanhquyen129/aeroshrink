@@ -1,5 +1,6 @@
 package com.tbapp.aeroshrink.engine.common
 
+import com.tbapp.aeroshrink.bridge.BatchErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -200,5 +201,22 @@ class StorageGuardTest {
         val outsideFile = File(tempFolder.root, "keep_me.txt").apply { writeText("safe") }
         guard.cleanupAllTempFiles()
         assertTrue(outsideFile.exists())
+    }
+
+    @Test
+    fun enospcCommitMessage_mapsToInsufficientStorage() {
+        assertEquals(
+            BatchErrorCode.INSUFFICIENT_STORAGE,
+            StorageFailureSignals.batchCodeForCommit("No space left on device"),
+        )
+        assertEquals(
+            BatchErrorCode.INSUFFICIENT_STORAGE,
+            StorageFailureSignals.batchCodeForCommit("write failed: ENOSPC"),
+        )
+        assertEquals(
+            BatchErrorCode.GALLERY_COMMIT_FAILED,
+            StorageFailureSignals.batchCodeForCommit("MediaStore insert returned null URI."),
+        )
+        assertFalse(StorageFailureSignals.isOutOfSpace("Permission denied"))
     }
 }

@@ -165,4 +165,13 @@ final class StorageGuardTests: XCTestCase {
         available = floor + 1
         XCTAssertTrue(guardUtil.checkPreflight(inputFileSizeBytes: 1024).hasEnoughSpace)
     }
+
+    func testOutOfSpaceMapsBeforeGenericGalleryFailure() {
+        let enospc = NSError(domain: NSPOSIXErrorDomain, code: 28, userInfo: [
+            NSLocalizedDescriptionKey: "No space left on device",
+        ])
+        XCTAssertTrue(StorageFailureSignals.isOutOfSpace(enospc))
+        XCTAssertTrue(StorageFailureSignals.isOutOfSpaceMessage("ENOSPC while copying"))
+        XCTAssertFalse(StorageFailureSignals.isOutOfSpaceMessage("PHAssetCreationRequest did not yield a localIdentifier."))
+    }
 }

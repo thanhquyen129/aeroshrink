@@ -320,6 +320,9 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
                  nsError.code == PHPhotosError.Code.accessUserDenied.rawValue) {
                 return .failed(.permissionDenied, nsError.localizedDescription)
             }
+            if StorageFailureSignals.isOutOfSpace(nsError) {
+                return .failed(.insufficientStorage, nsError.localizedDescription)
+            }
             return .failed(.galleryCommitFailed, nsError.localizedDescription)
 
         case .success:

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">المشاركة عبر AeroShrink</string>
+    <string name="share_preset_header">اختر مستوى الضغط</string>
+    <string name="share_preset_zalo_hd">HD واضح (افتراضي)</string>
+    <string name="share_preset_whatsapp">واتساب (≤16 م.ب)</string>
+    <string name="share_preset_messenger_gmail">ماسنجر / Gmail (≤25 م.ب)</string>
+    <string name="share_preset_gov_100">مستند / هوية (≤100 ك.ب)</string>
+    <string name="share_preset_gov_200">مستند / هوية (≤200 ك.ب)</string>
+    <string name="share_preset_custom">حجم مستهدف مخصص</string>
+    <string name="share_custom_target_hint">الحجم المستهدف</string>
+    <string name="share_error_custom_target">أدخل حجماً أكبر من 0 ك.ب.</string>
+    <string name="share_strip_gps_label">مسح موقع GPS وبيانات الكاميرا</string>
+    <string name="share_action_share">مشاركة</string>
+    <string name="share_action_cancel">إلغاء</string>
+    <string name="share_progress_format">جارٍ الضغط… %1$d%%</string>
+    <string name="share_chooser_title">مشاركة الوسائط المضغوطة</string>
+    <string name="share_error_no_content">لا توجد صور أو فيديوهات للمشاركة.</string>
+    <string name="share_error_no_output">لم يتم إنشاء ملف قابل للمشاركة.</string>
+    <string name="share_error_generic">فشل الضغط للمشاركة.</string>
+    <string name="share_error_insufficient_storage">المساحة غير كافية لتجهيز الملفات.</string>
+    <string name="share_error_copy_failed">تعذّر نسخ الملف المشارك.</string>
+    <string name="share_error_unsupported_type">نوع الملف غير مدعوم.</string>
+    <string name="share_error_mix_media">لا يمكن دمج الصور والفيديو في مشاركة واحدة.</string>
+    <string name="share_error_one_video">شارك فيديو واحداً في كل مرة.</string>
+    <string name="share_error_too_many_images">عدد الصور كبير جداً (الحد الأقصى %1$d).</string>
+    <string name="share_error_item_failed">فشل الضغط: %1$s.</string>
+    <string name="share_error_gps_failed">تعذّر مسح GPS. تم حظر المشاركة لحماية موقعك.</string>
+    <string name="notify_channel_progress">تقدم الضغط</string>
+    <string name="notify_channel_progress_desc">يعرض التقدم أثناء ضغط الوسائط في الخلفية.</string>
+    <string name="notify_channel_summary">الملخصات والضغط الليلي</string>
+    <string name="notify_channel_summary_desc">ينبّه عند اكتمال الضغط الليلي أو التوقف الحراري.</string>
+    <string name="notify_title_running">AeroShrink يقوم بالضغط</string>
+    <string name="notify_title_paused">AeroShrink متوقف مؤقتاً</string>
+    <string name="notify_body_running">%1$d / %2$d • تم توفير %3$s</string>
+    <string name="notify_body_paused">متوقف • %1$d / %2$d • تم توفير %3$s</string>
+    <string name="notify_body_preparing">جارٍ تجهيز الضغط الذكي…</string>
+    <string name="notify_action_resume">استئناف</string>
+    <string name="notify_action_pause">إيقاف مؤقت</string>
+    <string name="notify_action_stop">إيقاف</string>
+    <string name="notify_thermal_title">الحماية الحرارية في AeroShrink</string>
+    <string name="notify_thermal_body">ارتفعت حرارة الجهاز. تم إيقاف الضغط مؤقتاً وحفظ التقدم بأمان.</string>
+    <string name="notify_morning_title">اكتمل الضغط الذكي ليلاً</string>
+    <string name="notify_morning_body">تم توفير %1$s ج.ب من %2$d ملف مع الحفاظ على الجودة.</string>
+</resources>

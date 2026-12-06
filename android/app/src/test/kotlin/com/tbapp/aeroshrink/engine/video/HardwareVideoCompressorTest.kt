@@ -472,6 +472,44 @@ class HardwareVideoCompressorTest {
     /**
      * Mirrors [HardwareVideoCompressor] private duration/container validation for pure JVM coverage.
      */
+    @Test
+    fun durationPolicy_keepsExtractorWhenRetrieverThrows_andRejects600msTrackDrift() {
+        val retrieverThrew = VideoOutputDurationPolicy.Reading(
+            extractorHasVideo = true,
+            extractorWidth = 1280,
+            extractorHeight = 720,
+            extractorDurationMs = 120_000L,
+            extractorHasAudio = true,
+            retrieverFailed = true,
+        )
+        assertNull(
+            VideoOutputDurationPolicy.validationError(
+                outputExists = true,
+                outputLength = 1_100_000_000L,
+                reading = retrieverThrew,
+                sourceTrackDurationMs = 120_200L,
+                muteAudioRequested = false,
+            ),
+        )
+        val drifted = retrieverThrew.copy(
+            extractorDurationMs = 6_000L,
+            retrieverFailed = false,
+            retrieverHasVideo = true,
+            retrieverWidth = 1280,
+            retrieverHeight = 720,
+            retrieverDurationMs = 8_000L,
+        )
+        val drift = VideoOutputDurationPolicy.validationError(
+            outputExists = true,
+            outputLength = 2_000L,
+            reading = drifted,
+            sourceTrackDurationMs = 5_400L,
+            muteAudioRequested = false,
+        )
+        assertNotNull(drift)
+        assertTrue(drift!!.contains("600"))
+    }
+
     private fun validateEncodedOutputHelper(
         inspection: OutputVideoInspection?,
         originalDurationMs: Long,
@@ -479,23 +517,22 @@ class HardwareVideoCompressorTest {
         outputExists: Boolean,
         outputLength: Long,
     ): String? {
-        if (!outputExists || outputLength <= 0L) {
-            return "Encoded output file is missing or empty (0 bytes)."
+        val reading = inspection?.let {
+            VideoOutputDurationPolicy.Reading(
+                extractorHasVideo = it.hasVideo,
+                extractorWidth = it.width,
+                extractorHeight = it.height,
+                extractorDurationMs = it.durationMs,
+                extractorHasAudio = it.hasAudio,
+            )
         }
-        if (inspection == null) {
-            return "Encoded MP4 container failed MediaMetadataRetriever/MediaExtractor validation."
-        }
-        if (!inspection.hasVideo || inspection.width <= 0 || inspection.height <= 0) {
-            return "Encoded MP4 container is missing a valid video track (${inspection.width}x${inspection.height})."
-        }
-        if (muteAudioRequested && inspection.hasAudio) {
-            return "Encoded MP4 retained an audio track despite muteAudio=true."
-        }
-        val driftMs = kotlin.math.abs(inspection.durationMs - originalDurationMs)
-        if (driftMs > HardwareVideoCompressor.MAX_DURATION_DRIFT_MS) {
-            return "Encoded duration (${inspection.durationMs}ms) drifted by ${driftMs}ms from source (${originalDurationMs}ms), exceeding ±${HardwareVideoCompressor.MAX_DURATION_DRIFT_MS}ms."
-        }
-        return null
+        return VideoOutputDurationPolicy.validationError(
+            outputExists = outputExists,
+            outputLength = outputLength,
+            reading = reading,
+            sourceTrackDurationMs = originalDurationMs,
+            muteAudioRequested = muteAudioRequested,
+        )
     }
 
     private fun buildCompressor(

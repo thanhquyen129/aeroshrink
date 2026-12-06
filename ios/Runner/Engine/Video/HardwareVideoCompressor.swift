@@ -23,6 +23,44 @@ final class HardwareVideoCompressor: @unchecked Sendable {
     static let progressMinIntervalSeconds: TimeInterval = 0.125
     static let thermalCheckIntervalSeconds: TimeInterval = 0.50
     static let durationValidationToleranceSeconds: Double = 0.50
+    static let shortClipSeconds: Double = 25.0
+
+    /// Track duration wins over the container clock. Short clips may use 2%.
+    static func durationToleranceSeconds(sourceSeconds: Double) -> Double {
+        if sourceSeconds > 0, sourceSeconds < shortClipSeconds {
+            return max(durationValidationToleranceSeconds, sourceSeconds * 0.02)
+        }
+        return durationValidationToleranceSeconds
+    }
+
+    /// Prefer a positive video-track duration. Container duration is only a fallback.
+    static func preferredDurationSeconds(trackSeconds: Double, containerSeconds: Double) -> Double {
+        if trackSeconds.isFinite, trackSeconds > 0 {
+            return trackSeconds
+        }
+        if containerSeconds.isFinite, containerSeconds > 0 {
+            return containerSeconds
+        }
+        return 0
+    }
+
+    static func durationDriftMessage(outputSeconds: Double, sourceSeconds: Double) -> String? {
+        guard sourceSeconds.isFinite, sourceSeconds > 0, outputSeconds.isFinite, outputSeconds > 0 else {
+            return "Encoded duration could not be compared because a video track duration is missing."
+        }
+        let drift = abs(outputSeconds - sourceSeconds)
+        let limit = durationToleranceSeconds(sourceSeconds: sourceSeconds)
+        if drift > limit {
+            return String(
+                format: "Output video duration (%.3fs) drifted by %.3fs from source track (%.3fs), exceeding ±%.3fs.",
+                outputSeconds,
+                drift,
+                sourceSeconds,
+                limit
+            )
+        }
+        return nil
+    }
     static let vfrDropJitterToleranceSeconds: Double = 0.0015
 
     private let storageGuard: StorageGuard
@@ -407,7 +445,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
         let pass1Validation = await validateOutputVideo(
             at: pass1URL,
-            originalDurationSeconds: inspected.durationSeconds,
+            originalDurationSeconds: inspected.videoTrackDurationSeconds,
             muteAudio: request.muteAudio
         )
         guard case .valid(let pass1SizeBytes) = pass1Validation else {
@@ -541,7 +579,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
             let pass2Validation = await validateOutputVideo(
                 at: pass2URL,
-                originalDurationSeconds: inspected.durationSeconds,
+                originalDurationSeconds: inspected.videoTrackDurationSeconds,
                 muteAudio: request.muteAudio
             )
             guard case .valid(let pass2SizeBytes) = pass2Validation else {
@@ -1209,6 +1247,7 @@ final class HardwareVideoCompressor: @unchecked Sendable {
         let audioFormatDescriptions: [CMFormatDescription]
         let duration: CMTime
         let durationSeconds: Double
+        let videoTrackDurationSeconds: Double
         let videoTrackTimeRangeEnd: CMTime
         let naturalSize: CGSize
         let preferredTransform: CGAffineTransform
@@ -1342,6 +1381,9 @@ final class HardwareVideoCompressor: @unchecked Sendable {
             let trackEnd = trackTimeRange.duration.isNumeric
                 ? CMTimeAdd(trackTimeRange.start.isNumeric ? trackTimeRange.start : .zero, trackTimeRange.duration)
                 : duration
+            let trackDurationSeconds = trackTimeRange.duration.isNumeric
+                ? CMTimeGetSeconds(trackTimeRange.duration)
+                : durationSec
 
             return .success(InspectedVideoAsset(
                 asset: asset,
@@ -1350,6 +1392,9 @@ final class HardwareVideoCompressor: @unchecked Sendable {
                 audioFormatDescriptions: audioFormatDescs,
                 duration: duration,
                 durationSeconds: durationSec,
+                videoTrackDurationSeconds: trackDurationSeconds.isFinite && trackDurationSeconds > 0
+                    ? trackDurationSeconds
+                    : durationSec,
                 videoTrackTimeRangeEnd: trackEnd,
                 naturalSize: naturalSize,
                 preferredTransform: preferredTransform,
@@ -1495,25 +1540,22 @@ final class HardwareVideoCompressor: @unchecked Sendable {
 
         let outAsset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         do {
-            let isPlayable: Bool
             let outDuration: CMTime
             let videoTracks: [AVAssetTrack]
             let audioTracks: [AVAssetTrack]
 
             if #available(iOS 16.0, *) {
-                isPlayable = try await outAsset.load(.isPlayable)
-                outDuration = try await outAsset.load(.duration)
                 videoTracks = try await outAsset.loadTracks(withMediaType: .video)
                 audioTracks = try await outAsset.loadTracks(withMediaType: .audio)
+                outDuration = (try? await outAsset.load(.duration)) ?? .invalid
             } else {
                 await loadAssetKeysIOS15(outAsset, keys: ["playable", "duration", "tracks"])
-                isPlayable = outAsset.isPlayable
-                outDuration = outAsset.duration
                 videoTracks = outAsset.tracks(withMediaType: .video)
                 audioTracks = outAsset.tracks(withMediaType: .audio)
+                outDuration = outAsset.duration
             }
 
-            guard isPlayable, let outVideoTrack = videoTracks.first else {
+            guard let outVideoTrack = videoTracks.first else {
                 return .invalid("Output MP4 container is not playable or lacks a video track.")
             }
 
@@ -1531,19 +1573,26 @@ final class HardwareVideoCompressor: @unchecked Sendable {
                 return .invalid("muteAudio=true requested, but output container still contains \(audioTracks.count) audio track(s).")
             }
 
-            guard outDuration.isNumeric else {
-                return .invalid("Output video duration is non-numeric.")
+            let trackRange: CMTimeRange
+            if #available(iOS 16.0, *) {
+                trackRange = try await outVideoTrack.load(.timeRange)
+            } else {
+                trackRange = outVideoTrack.timeRange
             }
-            let outDurationSec = CMTimeGetSeconds(outDuration)
-            guard outDurationSec.isFinite, outDurationSec > 0 else {
-                return .invalid("Output video duration is invalid (\(outDurationSec)s).")
+            let trackSeconds = trackRange.duration.isNumeric ? CMTimeGetSeconds(trackRange.duration) : 0
+            let containerSeconds = outDuration.isNumeric ? CMTimeGetSeconds(outDuration) : 0
+            let outputSeconds = HardwareVideoCompressor.preferredDurationSeconds(
+                trackSeconds: trackSeconds,
+                containerSeconds: containerSeconds
+            )
+            guard outputSeconds > 0 else {
+                return .invalid("Output video duration is invalid (\(outputSeconds)s).")
             }
-
-            let durationDelta = abs(outDurationSec - originalDurationSeconds)
-            guard durationDelta <= HardwareVideoCompressor.durationValidationToleranceSeconds else {
-                return .invalid(
-                    "Output video duration (\(String(format: "%.3f", outDurationSec))s) drifted > 0.5s from source (\(String(format: "%.3f", originalDurationSeconds))s)."
-                )
+            if let drift = HardwareVideoCompressor.durationDriftMessage(
+                outputSeconds: outputSeconds,
+                sourceSeconds: originalDurationSeconds
+            ) {
+                return .invalid(drift)
             }
 
             return .valid(sizeBytes)

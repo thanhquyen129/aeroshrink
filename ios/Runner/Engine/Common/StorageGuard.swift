@@ -435,3 +435,29 @@ final class StorageGuard {
         return reclaimed
     }
 }
+
+enum StorageFailureSignals {
+    static func isOutOfSpaceMessage(_ message: String) -> Bool {
+        let lower = message.lowercased()
+        return lower.contains("enospc")
+            || lower.contains("no space left")
+            || lower.contains("not enough space")
+            || lower.contains("no space")
+    }
+
+    static func isOutOfSpace(_ error: NSError) -> Bool {
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError {
+            return true
+        }
+        if error.domain == NSPOSIXErrorDomain && error.code == 28 {
+            return true
+        }
+        if isOutOfSpaceMessage(error.localizedDescription) {
+            return true
+        }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+            return isOutOfSpace(underlying)
+        }
+        return false
+    }
+}

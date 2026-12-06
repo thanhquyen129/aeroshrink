@@ -7,6 +7,7 @@ import '../../core/contracts/media_scanner_gateway.dart';
 import '../../core/generated/media_scanner_api.g.dart';
 import '../../l10n/aeroshrink_error_mapper.dart';
 import '../../l10n/aeroshrink_strings.dart';
+import '../../theme/aeroshrink_palette.dart';
 import '../bloat_radar/format_bytes.dart';
 
 class BeforeAfterPreviewPage extends StatefulWidget {
@@ -171,21 +172,62 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
 
   Widget _buildBody(AeroShrinkStrings s) {
     final result = _result!;
-    final badge =
-        '${formatBytes(result.originalSizeBytes)} → ${formatBytes(result.compressedSizeBytes)} '
-        '(${(result.savedRatio * 100).toStringAsFixed(0)}%)';
+    final palette = AeroShrinkPalette.of(context);
+    final beforeSize = formatBytes(result.originalSizeBytes);
+    final afterSize = formatBytes(result.compressedSizeBytes);
+    final percent = (result.savedRatio * 100).toStringAsFixed(0);
+    final badge = '$beforeSize → $afterSize ($percent%)';
     final skipped = result.status == ScanPreviewStatus.skippedNoGain;
 
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Chip(
-            label: Text(
-              skipped ? s.previewBadgeSkipped(badge) : badge,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
+          child: skipped
+              ? Text(
+                  s.previewBadgeSkipped(badge),
+                  textAlign: TextAlign.center,
+                  style: aeroFigures(
+                    color: palette.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
+              : Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Text(s.before, style: TextStyle(color: palette.textSecondary)),
+                    Text(
+                      beforeSize,
+                      style: aeroFigures(
+                        color: palette.bloatText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text('→', style: TextStyle(color: palette.textSecondary)),
+                    Text(s.after, style: TextStyle(color: palette.textSecondary)),
+                    Text(
+                      afterSize,
+                      style: aeroFigures(
+                        color: palette.emeraldAccent,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '($percent%)',
+                      style: aeroFigures(
+                        color: palette.textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
         ),
         Expanded(
           child: LayoutBuilder(
@@ -223,14 +265,20 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
                       left: splitX - 1,
                       top: 0,
                       bottom: 0,
-                      child: Container(width: 2, color: Colors.white),
+                      child: ColoredBox(
+                        color: palette.viewerForeground,
+                        child: const SizedBox(width: 2),
+                      ),
                     ),
                     Positioned(
                       left: splitX - 18,
                       top: 0,
                       bottom: 0,
-                      child: const Center(
-                        child: Icon(Icons.drag_handle, color: Colors.white),
+                      child: Center(
+                        child: Icon(
+                          Icons.drag_handle,
+                          color: palette.viewerForeground,
+                        ),
                       ),
                     ),
                   ],
@@ -249,29 +297,33 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
     required int? textureId,
     required String label,
   }) {
+    final palette = AeroShrinkPalette.of(context);
     Widget child;
     if (_isVideo && textureId != null) {
       child = Texture(textureId: textureId);
     } else if (path != null && File(path).existsSync()) {
       child = Image.file(File(path), fit: BoxFit.contain);
     } else {
-      child = const ColoredBox(color: Colors.black26);
+      child = ColoredBox(color: palette.viewerScrim);
     }
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: Colors.black, child: Center(child: child)),
+        ColoredBox(color: palette.viewerBackground, child: Center(child: child)),
         Positioned(
           left: 12,
           top: 12,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.black54,
+              color: palette.viewerScrim,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Text(label, style: const TextStyle(color: Colors.white)),
+              child: Text(
+                label,
+                style: TextStyle(color: palette.viewerForeground),
+              ),
             ),
           ),
         ),

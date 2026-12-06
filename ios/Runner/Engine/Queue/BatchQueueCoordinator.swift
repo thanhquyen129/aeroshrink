@@ -876,6 +876,27 @@ final class BatchQueueCoordinator: @unchecked Sendable {
         // Step 3: Post-Validate & Atomic Gallery Commit
         let committedUri: String
         if job.autoCommitToGallery {
+            let outputBytes = (try? fileManager.attributesOfItem(atPath: outputURL.path)[.size] as? NSNumber)?.int64Value ?? 0
+            let copyPreflight = storageGuard.checkPreflight(inputFileSizeBytes: max(outputBytes, 1))
+            if !copyPreflight.hasEnoughSpace {
+                let message = "Insufficient storage before gallery copy: need > \(copyPreflight.requiredBytes) bytes, available \(copyPreflight.availableBytes) bytes."
+                try? database.markItemFailed(
+                    itemId: item.itemId,
+                    errorCode: .insufficientStorage,
+                    errorMessage: message,
+                    incrementAttempt: false,
+                    nowMs: currentEpochMs()
+                )
+                emitItemProgress(jobId: job.jobId, itemId: item.itemId, progress: 0.0, status: .failed)
+                setControlSignal(
+                    jobId: job.jobId,
+                    signal: .pause(targetStatus: .paused, reason: message)
+                )
+                if let snap = try? getJobSnapshot(jobId: job.jobId) {
+                    emitSnapshot(snap)
+                }
+                return
+            }
             let commitOutcome = await galleryCommitter.commitCompressedFile(
                 tempOutputURL: outputURL,
                 item: item,
@@ -890,7 +911,7 @@ final class BatchQueueCoordinator: @unchecked Sendable {
                     itemId: item.itemId,
                     errorCode: code,
                     errorMessage: msg,
-                    incrementAttempt: code != .permissionDenied,
+                    incrementAttempt: code != .permissionDenied && code != .insufficientStorage,
                     nowMs: currentEpochMs()
                 )
                 emitItemProgress(jobId: job.jobId, itemId: item.itemId, progress: 0.0, status: .failed)

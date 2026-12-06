@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">Condividi con AeroShrink</string>
+    <string name="share_preset_header">Scegli un livello</string>
+    <string name="share_preset_zalo_hd">HD Nitido (predefinito)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Documento (≤100 KB)</string>
+    <string name="share_preset_gov_200">Documento (≤200 KB)</string>
+    <string name="share_preset_custom">Dimensione personalizzata</string>
+    <string name="share_custom_target_hint">Dimensione target</string>
+    <string name="share_error_custom_target">Inserisci una dimensione maggiore di 0 KB.</string>
+    <string name="share_strip_gps_label">Rimuovi GPS e dati fotocamera</string>
+    <string name="share_action_share">Condividi</string>
+    <string name="share_action_cancel">Annulla</string>
+    <string name="share_progress_format">Compressione… %1$d%%</string>
+    <string name="share_chooser_title">Condividi file compresso</string>
+    <string name="share_error_no_content">Nessun file da condividere.</string>
+    <string name="share_error_no_output">Nessun file condivisibile prodotto.</string>
+    <string name="share_error_generic">Compressione per la condivisione fallita.</string>
+    <string name="share_error_insufficient_storage">Spazio insufficiente per preparare i file.</string>
+    <string name="share_error_copy_failed">Impossibile copiare il file condiviso.</string>
+    <string name="share_error_unsupported_type">Tipo di file non supportato.</string>
+    <string name="share_error_mix_media">Non puoi mischiare foto e video nella stessa sessione.</string>
+    <string name="share_error_one_video">Condividi un video alla volta.</string>
+    <string name="share_error_too_many_images">Troppe immagini (max %1$d per invio).</string>
+    <string name="share_error_item_failed">Compressione fallita: %1$s.</string>
+    <string name="share_error_gps_failed">Impossibile rimuovere GPS. Condivisione bloccata per privacy.</string>
+    <string name="notify_channel_progress">Avanzamento compressione</string>
+    <string name="notify_channel_progress_desc">Mostra l\'avanzamento mentre AeroShrink comprime in background.</string>
+    <string name="notify_channel_summary">Riepiloghi e modalità notturna</string>
+    <string name="notify_channel_summary_desc">Avvisa al termine della compressione notturna o per pausa termica.</string>
+    <string name="notify_title_running">AeroShrink sta comprimendo</string>
+    <string name="notify_title_paused">AeroShrink in pausa</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s liberati</string>
+    <string name="notify_body_paused">In pausa • %1$d / %2$d • %3$s liberati</string>
+    <string name="notify_body_preparing">Preparazione compressione…</string>
+    <string name="notify_action_resume">Riprendi</string>
+    <string name="notify_action_pause">Pausa</string>
+    <string name="notify_action_stop">Ferma</string>
+    <string name="notify_thermal_title">Protezione termica AeroShrink</string>
+    <string name="notify_thermal_body">Dispositivo caldo. AeroShrink ha messo in pausa e salvato i progressi.</string>
+    <string name="notify_morning_title">Compressione notturna completata</string>
+    <string name="notify_morning_body">Liberati %1$s GB su %2$d file — qualità preservata.</string>
+</resources>

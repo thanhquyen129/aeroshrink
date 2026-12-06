@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/aeroshrink_palette.dart';
 import 'aeroshrink_l10n_data.g.dart';
 import 'locale_controller.dart';
 
@@ -36,7 +37,11 @@ Future<void> showAppLanguageSheet(BuildContext context) {
                           title: Text(strings.languageSystemDefault),
                           subtitle: Text(strings.languageSystemSubtitle),
                           trailing: selected == kAppLocaleSystem
-                              ? const Icon(Icons.check)
+                              ? Icon(
+                                  Icons.check,
+                                  color: AeroShrinkPalette.of(context)
+                                      .emeraldAccent,
+                                )
                               : null,
                           onTap: () => _choose(
                             sheetContext,
@@ -49,7 +54,11 @@ Future<void> showAppLanguageSheet(BuildContext context) {
                           ListTile(
                             title: Text(AeroShrinkL10nData.autonyms[tag]!),
                             trailing: selected == tag
-                                ? const Icon(Icons.check)
+                                ? Icon(
+                                    Icons.check,
+                                    color: AeroShrinkPalette.of(context)
+                                        .emeraldAccent,
+                                  )
                                 : null,
                             onTap: () => _choose(
                               sheetContext,

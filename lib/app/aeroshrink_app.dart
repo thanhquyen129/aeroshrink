@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../features/batch_queue/batch_queue_repository.dart';
 import '../features/bloat_radar/bloat_radar_controller.dart';
@@ -7,6 +10,9 @@ import '../features/monetization/monetization_controller.dart';
 import '../l10n/aeroshrink_locales.dart';
 import '../l10n/aeroshrink_strings.dart';
 import '../l10n/locale_controller.dart';
+import '../theme/aeroshrink_palette.dart';
+import '../theme/aeroshrink_theme.dart';
+import '../theme/aeroshrink_theme_controller.dart';
 
 class AeroShrinkApp extends StatefulWidget {
   const AeroShrinkApp({
@@ -14,6 +20,7 @@ class AeroShrinkApp extends StatefulWidget {
     required this.bloatRadarController,
     required this.batchQueueRepository,
     this.localeController,
+    this.themeController,
     super.key,
   });
 
@@ -21,6 +28,7 @@ class AeroShrinkApp extends StatefulWidget {
   final BloatRadarController bloatRadarController;
   final BatchQueueRepository batchQueueRepository;
   final LocaleController? localeController;
+  final AeroShrinkThemeController? themeController;
 
   @override
   State<AeroShrinkApp> createState() => _AeroShrinkAppState();
@@ -29,6 +37,8 @@ class AeroShrinkApp extends StatefulWidget {
 class _AeroShrinkAppState extends State<AeroShrinkApp> {
   late final LocaleController _locale;
   late final bool _ownsLocale;
+  late final AeroShrinkThemeController _theme;
+  late final bool _ownsTheme;
 
   @override
   void initState() {
@@ -41,25 +51,36 @@ class _AeroShrinkAppState extends State<AeroShrinkApp> {
       _locale = provided;
       _ownsLocale = false;
     }
+    final providedTheme = widget.themeController;
+    if (providedTheme == null) {
+      _theme = AeroShrinkThemeController();
+      _ownsTheme = true;
+    } else {
+      _theme = providedTheme;
+      _ownsTheme = false;
+    }
+    _theme.attach();
+    unawaited(_theme.load());
   }
 
   @override
   void dispose() {
     if (_ownsLocale) _locale.dispose();
+    if (_ownsTheme) _theme.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _locale,
+      listenable: Listenable.merge(<Listenable>[_locale, _theme]),
       builder: (context, _) {
         final override = _locale.savedOverride;
         final tag = _locale.effectiveTag;
         return MaterialApp(
           title: 'AeroShrink',
           debugShowCheckedModeBanner: false,
-          themeMode: ThemeMode.system,
+          themeMode: _theme.themeMode,
           locale: override == kAppLocaleSystem
               ? null
               : AeroShrinkLocales.toFlutter(tag),
@@ -71,29 +92,24 @@ class _AeroShrinkAppState extends State<AeroShrinkApp> {
           },
           localizationsDelegates: aeroshrinkLocalizationDelegates,
           supportedLocales: AeroShrinkLocales.supported,
-          theme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0B6E4F),
-              brightness: Brightness.light,
-            ),
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF34D399),
-              brightness: Brightness.dark,
-            ),
-          ),
+          theme: AeroShrinkTheme.light(),
+          darkTheme: AeroShrinkTheme.dark(),
           builder: (context, child) {
             final strings =
                 Localizations.of<AeroShrinkStrings>(context, AeroShrinkStrings);
             final rtl = strings?.isRtl ?? tag == 'ar';
+            final palette = AeroShrinkPalette.of(context);
             return LocaleScope(
               controller: _locale,
-              child: Directionality(
-                textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
+              child: AeroShrinkThemeScope(
+                controller: _theme,
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: AeroShrinkTheme.overlayFor(palette),
+                  child: Directionality(
+                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
               ),
             );
           },

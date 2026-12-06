@@ -20,6 +20,7 @@ import com.tbapp.aeroshrink.bridge.EnqueueBatchRequest
 import com.tbapp.aeroshrink.bridge.SafetyNetItemMapping
 import com.tbapp.aeroshrink.bridge.SafetyNetRecord
 import com.tbapp.aeroshrink.bridge.TrashOriginalsResult
+import com.tbapp.aeroshrink.engine.common.StorageFailureSignals
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.image.PerceptualImageCompressor
 import com.tbapp.aeroshrink.engine.image.ThermalThrottledException
@@ -1017,6 +1018,23 @@ class BatchQueueCoordinator(
 
                     val outputFile = File(outputPath)
                     if (jobRecord.autoCommitToGallery) {
+                        val copyPreflight = storageGuard.checkPreflight(outputFile.length().coerceAtLeast(1L))
+                        if (!copyPreflight.hasEnoughSpace) {
+                            val message = "Insufficient storage before gallery copy: need > ${copyPreflight.requiredBytes} bytes, available ${copyPreflight.availableBytes} bytes."
+                            database.markItemFailed(
+                                jobId = jobId,
+                                itemId = item.itemId,
+                                errorCode = BatchErrorCode.INSUFFICIENT_STORAGE,
+                                errorMessage = message,
+                                incrementAttempt = false,
+                                nowMs = clockMillis(),
+                            )
+                            handle.stopIntent = StopIntent.STORAGE_PAUSE
+                            handle.stopReason = message
+                            emitItemProgress(jobId, item.itemId, 0.0, BatchItemStatus.FAILED)
+                            emitSnapshotAndNotifyService(jobId)
+                            return
+                        }
                         // Step 3: Atomic Safe Gallery Commit
                         val commitOutcome = galleryCommitter.commitCompressedMedia(
                             GalleryCommitRequest(
@@ -1031,11 +1049,21 @@ class BatchQueueCoordinator(
                             ),
                         )
                         if (!commitOutcome.success || commitOutcome.committedUri.isNullOrBlank()) {
+                            val message = commitOutcome.errorMessage ?: "Gallery commit failed."
+                            val commitCode = if (commitOutcome.insufficientStorage) {
+                                BatchErrorCode.INSUFFICIENT_STORAGE
+                            } else {
+                                StorageFailureSignals.batchCodeForCommit(message)
+                            }
+                            if (commitCode == BatchErrorCode.INSUFFICIENT_STORAGE) {
+                                handle.stopIntent = StopIntent.STORAGE_PAUSE
+                                handle.stopReason = message
+                            }
                             database.markItemFailed(
                                 jobId = jobId,
                                 itemId = item.itemId,
-                                errorCode = BatchErrorCode.GALLERY_COMMIT_FAILED,
-                                errorMessage = commitOutcome.errorMessage ?: "Gallery commit failed.",
+                                errorCode = commitCode,
+                                errorMessage = message,
                                 incrementAttempt = false,
                                 nowMs = clockMillis(),
                             )

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/aeroshrink_strings.dart';
+import '../../theme/aeroshrink_palette.dart';
 import '../cloud_bill/cloud_savings_calculator.dart';
 import 'monetization_controller.dart';
 
@@ -43,7 +44,11 @@ class LifetimePaywallPage extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 controller.priceLine(s),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: aeroFigures(
+                  color: AeroShrinkPalette.of(context).heroMetric,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               if (controller.localizedStatus(s) != null) ...[
                 const SizedBox(height: 8),
@@ -62,12 +67,18 @@ class LifetimePaywallPage extends StatelessWidget {
                   controller.isLifetimeUnlocked
                       ? s.lifetimeOwned
                       : s.paywallBuy,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: controller.busy ? null : () => controller.restore(),
-                child: Text(s.restorePurchases),
+                child: Text(
+                  s.restorePurchases,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),

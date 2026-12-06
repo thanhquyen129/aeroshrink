@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink 快速分享</string>
+    <string name="share_preset_header">選擇壓縮預設</string>
+    <string name="share_preset_zalo_hd">高畫質銳利（預設）</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">證件 / 表單 (≤100 KB)</string>
+    <string name="share_preset_gov_200">證件 / 表單 (≤200 KB)</string>
+    <string name="share_preset_custom">自訂目標大小</string>
+    <string name="share_custom_target_hint">目標大小</string>
+    <string name="share_error_custom_target">請輸入大於 0 KB 的目標大小。</string>
+    <string name="share_strip_gps_label">清除 GPS 位置與相機資訊</string>
+    <string name="share_action_share">分享</string>
+    <string name="share_action_cancel">取消</string>
+    <string name="share_progress_format">正在壓縮… %1$d%%</string>
+    <string name="share_chooser_title">分享壓縮後的媒體</string>
+    <string name="share_error_no_content">沒有可分享的照片或影片。</string>
+    <string name="share_error_no_output">未能產生可分享的檔案。</string>
+    <string name="share_error_generic">分享壓縮失敗。</string>
+    <string name="share_error_insufficient_storage">空間不足，無法接收分享檔案。</string>
+    <string name="share_error_copy_failed">無法複製分享檔案。</string>
+    <string name="share_error_unsupported_type">不支援此檔案類型。</string>
+    <string name="share_error_mix_media">單次分享不可同時混合照片與影片。</string>
+    <string name="share_error_one_video">每次僅能分享一部影片。</string>
+    <string name="share_error_too_many_images">照片過多（單次最多 %1$d 張）。</string>
+    <string name="share_error_item_failed">壓縮失敗：%1$s。</string>
+    <string name="share_error_gps_failed">無法清除 GPS，已封鎖分享以保護隱私。</string>
+    <string name="notify_channel_progress">壓縮進度</string>
+    <string name="notify_channel_progress_desc">於背景壓縮媒體時顯示即時進度。</string>
+    <string name="notify_channel_summary">壓縮與夜間摘要</string>
+    <string name="notify_channel_summary_desc">於夜間智慧壓縮完成或過熱暫停時通知。</string>
+    <string name="notify_title_running">AeroShrink 壓縮中</string>
+    <string name="notify_title_paused">AeroShrink 已暫停</string>
+    <string name="notify_body_running">%1$d / %2$d • 已釋放 %3$s</string>
+    <string name="notify_body_paused">已暫停 • %1$d / %2$d • 已釋放 %3$s</string>
+    <string name="notify_body_preparing">正在準備智慧壓縮…</string>
+    <string name="notify_action_resume">繼續</string>
+    <string name="notify_action_pause">暫停</string>
+    <string name="notify_action_stop">停止</string>
+    <string name="notify_thermal_title">AeroShrink 過熱保護</string>
+    <string name="notify_thermal_body">裝置溫度過高，AeroShrink 已暫停並安全保存進度。</string>
+    <string name="notify_morning_title">夜間智慧壓縮已完成</string>
+    <string name="notify_morning_body">共處理 %2$d 個檔案並釋放 %1$s GB — 完整保留畫質。</string>
+</resources>

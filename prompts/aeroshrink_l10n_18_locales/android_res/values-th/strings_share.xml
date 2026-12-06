@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">แชร์ด้วย AeroShrink</string>
+    <string name="share_preset_header">เลือกระดับการบีบอัด</string>
+    <string name="share_preset_zalo_hd">HD คมชัด (ค่าเริ่มต้น)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">เอกสาร / รูปติดบัตร (≤100 KB)</string>
+    <string name="share_preset_gov_200">เอกสาร / รูปติดบัตร (≤200 KB)</string>
+    <string name="share_preset_custom">กำหนดขนาดเอง</string>
+    <string name="share_custom_target_hint">ขนาดเป้าหมาย</string>
+    <string name="share_error_custom_target">กรุณาใส่ขนาดมากกว่า 0 KB</string>
+    <string name="share_strip_gps_label">ลบพิกัด GPS และข้อมูลกล้อง</string>
+    <string name="share_action_share">แชร์</string>
+    <string name="share_action_cancel">ยกเลิก</string>
+    <string name="share_progress_format">กำลังบีบอัด… %1$d%%</string>
+    <string name="share_chooser_title">แชร์ไฟล์ที่บีบอัดแล้ว</string>
+    <string name="share_error_no_content">ไม่มีรูปภาพหรือวิดีโอสำหรับแชร์</string>
+    <string name="share_error_no_output">ไม่สามารถสร้างไฟล์สำหรับแชร์ได้</string>
+    <string name="share_error_generic">บีบอัดเพื่อแชร์ไม่สำเร็จ</string>
+    <string name="share_error_insufficient_storage">พื้นที่ว่างไม่พอสำหรับเตรียมไฟล์แชร์</string>
+    <string name="share_error_copy_failed">คัดลอกไฟล์แชร์ไม่สำเร็จ</string>
+    <string name="share_error_unsupported_type">ไม่รองรับประเภทไฟล์นี้</string>
+    <string name="share_error_mix_media">ไม่สามารถแชร์รูปภาพและวิดีโอปนกันในครั้งเดียว</string>
+    <string name="share_error_one_video">แชร์วิดีโอได้ครั้งละ 1 ไฟล์เท่านั้น</string>
+    <string name="share_error_too_many_images">รูปภาพมากเกินไป (สูงสุด %1$d รูปต่อครั้ง)</string>
+    <string name="share_error_item_failed">บีบอัดไม่สำเร็จ: %1$s</string>
+    <string name="share_error_gps_failed">ไม่สามารถลบ GPS ได้ จึงระงับการแชร์เพื่อความปลอดภัย</string>
+    <string name="notify_channel_progress">ความคืบหน้าการบีบอัด</string>
+    <string name="notify_channel_progress_desc">แสดงความคืบหน้าขณะ AeroShrink บีบอัดเบื้องหลัง</string>
+    <string name="notify_channel_summary">สรุปผลและโหมดข้ามคืน</string>
+    <string name="notify_channel_summary_desc">แจ้งเตือนเมื่อบีบอัดข้ามคืนเสร็จหรือหยุดพักเพราะเครื่องร้อน</string>
+    <string name="notify_title_running">AeroShrink กำลังบีบอัด</string>
+    <string name="notify_title_paused">AeroShrink หยุดชั่วคราว</string>
+    <string name="notify_body_running">%1$d / %2$d • ประหยัด %3$s</string>
+    <string name="notify_body_paused">หยุดชั่วคราว • %1$d / %2$d • ประหยัด %3$s</string>
+    <string name="notify_body_preparing">กำลังเตรียมการบีบอัดอัจฉริยะ…</string>
+    <string name="notify_action_resume">ทำต่อ</string>
+    <string name="notify_action_pause">พัก</string>
+    <string name="notify_action_stop">หยุด</string>
+    <string name="notify_thermal_title">ระบบป้องกันความร้อน AeroShrink</string>
+    <string name="notify_thermal_body">เครื่องร้อน AeroShrink หยุดพักและบันทึกความคืบหน้าอย่างปลอดภัยแล้ว</string>
+    <string name="notify_morning_title">บีบอัดอัจฉริยะข้ามคืนเสร็จสิ้น</string>
+    <string name="notify_morning_body">ประหยัดพื้นที่ %1$s GB จาก %2$d ไฟล์ โดยคงคุณภาพเดิม</string>
+</resources>

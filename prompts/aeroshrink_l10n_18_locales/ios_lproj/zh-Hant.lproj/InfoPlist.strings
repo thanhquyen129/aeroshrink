@@ -1,0 +1,2 @@
+"NSPhotoLibraryUsageDescription" = "AeroShrink 僅讀取您選取的照片與影片，以進行本機硬體壓縮。";
+"NSPhotoLibraryAddUsageDescription" = "AeroShrink 會將壓縮後的媒體存回原相簿，並保留拍攝日期與中繼資料。";

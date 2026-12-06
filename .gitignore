@@ -46,3 +46,6 @@ app.*.map.json
 /android/key.properties
 *.jks
 *.keystore
+*.p12
+*.pepk
+upload_certificate.pem

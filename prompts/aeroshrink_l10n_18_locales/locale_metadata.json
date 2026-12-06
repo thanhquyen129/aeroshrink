@@ -1,0 +1,164 @@
+[
+  {
+    "code": "vi",
+    "autonym": "Tiếng Việt",
+    "englishName": "Vietnamese",
+    "rtl": false,
+    "androidDir": "values-vi",
+    "iosLproj": "vi.lproj",
+    "dartTag": "vi"
+  },
+  {
+    "code": "en",
+    "autonym": "English",
+    "englishName": "English (US / Global)",
+    "rtl": false,
+    "androidDir": "values",
+    "iosLproj": "en.lproj",
+    "dartTag": "en"
+  },
+  {
+    "code": "es",
+    "autonym": "Español",
+    "englishName": "Spanish",
+    "rtl": false,
+    "androidDir": "values-es",
+    "iosLproj": "es.lproj",
+    "dartTag": "es"
+  },
+  {
+    "code": "pt",
+    "autonym": "Português (Brasil)",
+    "englishName": "Portuguese (Brazil)",
+    "rtl": false,
+    "androidDir": "values-pt-rBR",
+    "iosLproj": "pt-BR.lproj",
+    "dartTag": "pt"
+  },
+  {
+    "code": "fr",
+    "autonym": "Français",
+    "englishName": "French",
+    "rtl": false,
+    "androidDir": "values-fr",
+    "iosLproj": "fr.lproj",
+    "dartTag": "fr"
+  },
+  {
+    "code": "de",
+    "autonym": "Deutsch",
+    "englishName": "German",
+    "rtl": false,
+    "androidDir": "values-de",
+    "iosLproj": "de.lproj",
+    "dartTag": "de"
+  },
+  {
+    "code": "it",
+    "autonym": "Italiano",
+    "englishName": "Italian",
+    "rtl": false,
+    "androidDir": "values-it",
+    "iosLproj": "it.lproj",
+    "dartTag": "it"
+  },
+  {
+    "code": "ru",
+    "autonym": "Русский",
+    "englishName": "Russian",
+    "rtl": false,
+    "androidDir": "values-ru",
+    "iosLproj": "ru.lproj",
+    "dartTag": "ru"
+  },
+  {
+    "code": "zh-Hans",
+    "autonym": "简体中文",
+    "englishName": "Chinese (Simplified)",
+    "rtl": false,
+    "androidDir": "values-zh-rCN",
+    "iosLproj": "zh-Hans.lproj",
+    "dartTag": "zh_Hans"
+  },
+  {
+    "code": "zh-Hant",
+    "autonym": "繁體中文",
+    "englishName": "Chinese (Traditional)",
+    "rtl": false,
+    "androidDir": "values-zh-rTW",
+    "iosLproj": "zh-Hant.lproj",
+    "dartTag": "zh_Hant"
+  },
+  {
+    "code": "ja",
+    "autonym": "日本語",
+    "englishName": "Japanese",
+    "rtl": false,
+    "androidDir": "values-ja",
+    "iosLproj": "ja.lproj",
+    "dartTag": "ja"
+  },
+  {
+    "code": "ko",
+    "autonym": "한국어",
+    "englishName": "Korean",
+    "rtl": false,
+    "androidDir": "values-ko",
+    "iosLproj": "ko.lproj",
+    "dartTag": "ko"
+  },
+  {
+    "code": "ar",
+    "autonym": "العربية",
+    "englishName": "Arabic",
+    "rtl": true,
+    "androidDir": "values-ar",
+    "iosLproj": "ar.lproj",
+    "dartTag": "ar"
+  },
+  {
+    "code": "hi",
+    "autonym": "हिन्दी",
+    "englishName": "Hindi",
+    "rtl": false,
+    "androidDir": "values-hi",
+    "iosLproj": "hi.lproj",
+    "dartTag": "hi"
+  },
+  {
+    "code": "id",
+    "autonym": "Bahasa Indonesia",
+    "englishName": "Indonesian",
+    "rtl": false,
+    "androidDir": "values-in",
+    "iosLproj": "id.lproj",
+    "dartTag": "id"
+  },
+  {
+    "code": "th",
+    "autonym": "ไทย",
+    "englishName": "Thai",
+    "rtl": false,
+    "androidDir": "values-th",
+    "iosLproj": "th.lproj",
+    "dartTag": "th"
+  },
+  {
+    "code": "tr",
+    "autonym": "Türkçe",
+    "englishName": "Turkish",
+    "rtl": false,
+    "androidDir": "values-tr",
+    "iosLproj": "tr.lproj",
+    "dartTag": "tr"
+  },
+  {
+    "code": "pl",
+    "autonym": "Polski",
+    "englishName": "Polish",
+    "rtl": false,
+    "androidDir": "values-pl",
+    "iosLproj": "pl.lproj",
+    "dartTag": "pl"
+  }
+]

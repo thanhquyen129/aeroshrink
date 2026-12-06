@@ -12,6 +12,7 @@ import java.util.Locale
 object AppLocaleContextWrapper {
     const val PREFS_NAME = "aeroshrink_locale"
     const val KEY_OVERRIDE = "app_locale_override"
+    const val KEY_RADAR_VIEW = "radar_view_mode"
     const val SYSTEM = "system"
 
     fun wrap(base: Context): Context {

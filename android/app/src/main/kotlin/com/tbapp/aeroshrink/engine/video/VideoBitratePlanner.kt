@@ -21,6 +21,7 @@ data class VideoSourceProbe(
     val colorStandard: Int? = null,
     val creationDateString: String? = null,
     val locationIso6709: String? = null,
+    val videoTrackDurationMs: Long = 0L,
 ) {
     val normalizedRotationDegrees: Int
         get() = ((rotationDegrees % 360) + 360) % 360

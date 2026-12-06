@@ -45,8 +45,6 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
-import kotlin.math.abs
-
 fun interface VideoProbeProvider {
     fun probe(sourceFile: File, fileSizeBytes: Long): VideoSourceProbe?
 }
@@ -157,6 +155,7 @@ class AndroidVideoProbeProvider : VideoProbeProvider {
                 (containerBps - estimatedAudioBps).coerceAtLeast(0L)
             }
 
+            val trackDurationMs = ((trackDurationUs ?: 0L) / 1000L).coerceAtLeast(0L)
             return VideoSourceProbe(
                 durationMs = durationMs,
                 rawWidth = rawWidth,
@@ -169,6 +168,7 @@ class AndroidVideoProbeProvider : VideoProbeProvider {
                 colorStandard = colorStandardMeta ?: trackColorStandard,
                 creationDateString = dateString,
                 locationIso6709 = locationIso6709,
+                videoTrackDurationMs = trackDurationMs,
             )
         } catch (_: Throwable) {
             return null
@@ -222,6 +222,7 @@ data class OutputVideoInspection(
     val width: Int,
     val height: Int,
     val durationMs: Long,
+    val reading: VideoOutputDurationPolicy.Reading? = null,
 )
 
 fun interface VideoOutputValidator {
@@ -258,25 +259,55 @@ class AndroidVideoOutputValidator : VideoOutputValidator {
                 }
             }
 
-            retriever.setDataSource(outputFile.absolutePath)
-            val hasVideoMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)
-            val hasAudioMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
-            val widthMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            val heightMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            val durationMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            var retrieverFailed = false
+            var hasVideoMeta = false
+            var hasAudioMeta = false
+            var widthMeta = 0
+            var heightMeta = 0
+            var durationMeta = 0L
+            try {
+                retriever.setDataSource(outputFile.absolutePath)
+                hasVideoMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)
+                    .equals("yes", ignoreCase = true)
+                hasAudioMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+                    .equals("yes", ignoreCase = true)
+                widthMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                heightMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                durationMeta = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } catch (_: Throwable) {
+                retrieverFailed = true
+            }
 
-            val hasVideo = extractorHasVideo || hasVideoMeta.equals("yes", ignoreCase = true)
-            val hasAudio = extractorHasAudio || hasAudioMeta.equals("yes", ignoreCase = true)
-            val resolvedW = if (widthMeta > 0) widthMeta else trackWidth
-            val resolvedH = if (heightMeta > 0) heightMeta else trackHeight
-            val resolvedDuration = if (durationMeta > 0L) durationMeta else trackDurationMs
-
+            val reading = VideoOutputDurationPolicy.Reading(
+                extractorHasVideo = extractorHasVideo,
+                extractorWidth = trackWidth,
+                extractorHeight = trackHeight,
+                extractorDurationMs = trackDurationMs,
+                extractorHasAudio = extractorHasAudio,
+                retrieverFailed = retrieverFailed,
+                retrieverHasVideo = hasVideoMeta,
+                retrieverWidth = widthMeta,
+                retrieverHeight = heightMeta,
+                retrieverDurationMs = durationMeta,
+                retrieverHasAudio = hasAudioMeta,
+            )
+            val width = if (trackWidth > 0) trackWidth else widthMeta
+            val height = if (trackHeight > 0) trackHeight else heightMeta
+            val durationMs = when {
+                trackDurationMs > 0L -> trackDurationMs
+                !retrieverFailed && durationMeta > 0L -> durationMeta
+                else -> 0L
+            }
+            if (!extractorHasVideo && !hasVideoMeta) {
+                return null
+            }
             return OutputVideoInspection(
-                hasVideo = hasVideo,
-                hasAudio = hasAudio,
-                width = resolvedW,
-                height = resolvedH,
-                durationMs = resolvedDuration,
+                hasVideo = extractorHasVideo || hasVideoMeta,
+                hasAudio = extractorHasAudio || hasAudioMeta,
+                width = width,
+                height = height,
+                durationMs = durationMs,
+                reading = reading,
             )
         } catch (_: Throwable) {
             return null
@@ -926,9 +957,10 @@ class HardwareVideoCompressor(
             }
 
             // 6. Strict Post-Encode Container & Duration (±0.5s) Validation.
+            val sourceTrackDurationMs = probe.videoTrackDurationMs.takeIf { it > 0L } ?: probe.durationMs
             val validationError = validateEncodedOutput(
                 outputFile = candidateFile,
-                originalDurationMs = probe.durationMs,
+                sourceTrackDurationMs = sourceTrackDurationMs,
                 muteAudioRequested = request.muteAudio,
             )
             if (validationError != null) {
@@ -1386,25 +1418,30 @@ class HardwareVideoCompressor(
 
     private fun validateEncodedOutput(
         outputFile: File,
-        originalDurationMs: Long,
+        sourceTrackDurationMs: Long,
         muteAudioRequested: Boolean,
     ): String? {
-        if (!outputFile.exists() || outputFile.length() <= 0L) {
-            return "Encoded output file is missing or empty (0 bytes)."
+        val inspection = if (outputFile.exists() && outputFile.length() > 0L) {
+            outputValidator.inspect(outputFile)
+        } else {
+            null
         }
-        val inspection = outputValidator.inspect(outputFile)
-            ?: return "Encoded MP4 container failed MediaMetadataRetriever/MediaExtractor validation."
-        if (!inspection.hasVideo || inspection.width <= 0 || inspection.height <= 0) {
-            return "Encoded MP4 container is missing a valid video track (${inspection.width}x${inspection.height})."
+        val reading = inspection?.reading ?: inspection?.let {
+            VideoOutputDurationPolicy.Reading(
+                extractorHasVideo = it.hasVideo,
+                extractorWidth = it.width,
+                extractorHeight = it.height,
+                extractorDurationMs = it.durationMs,
+                extractorHasAudio = it.hasAudio,
+            )
         }
-        if (muteAudioRequested && inspection.hasAudio) {
-            return "Encoded MP4 retained an audio track despite muteAudio=true."
-        }
-        val driftMs = abs(inspection.durationMs - originalDurationMs)
-        if (driftMs > MAX_DURATION_DRIFT_MS) {
-            return "Encoded duration (${inspection.durationMs}ms) drifted by ${driftMs}ms from source (${originalDurationMs}ms), exceeding ±${MAX_DURATION_DRIFT_MS}ms."
-        }
-        return null
+        return VideoOutputDurationPolicy.validationError(
+            outputExists = outputFile.exists(),
+            outputLength = outputFile.length(),
+            reading = reading,
+            sourceTrackDurationMs = sourceTrackDurationMs,
+            muteAudioRequested = muteAudioRequested,
+        )
     }
 
     private fun isThermalSevereOrCritical(): Boolean {

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">Chia sẻ với AeroShrink</string>
+    <string name="share_preset_header">Chọn mức nén</string>
+    <string name="share_preset_zalo_hd">Zalo HD (đã chọn sẵn)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Hồ sơ (≤100 KB)</string>
+    <string name="share_preset_gov_200">Hồ sơ (≤200 KB)</string>
+    <string name="share_preset_custom">Dung lượng tùy chọn</string>
+    <string name="share_custom_target_hint">Dung lượng đích</string>
+    <string name="share_error_custom_target">Nhập dung lượng đích lớn hơn 0 KB.</string>
+    <string name="share_strip_gps_label">Xóa GPS và thông tin máy ảnh</string>
+    <string name="share_action_share">Chia sẻ</string>
+    <string name="share_action_cancel">Hủy</string>
+    <string name="share_progress_format">Đang nén… %1$d%%</string>
+    <string name="share_chooser_title">Chia sẻ bản đã nén</string>
+    <string name="share_error_no_content">Không có ảnh hoặc video để chia sẻ.</string>
+    <string name="share_error_no_output">Không tạo được bản để chia sẻ.</string>
+    <string name="share_error_generic">Nén để chia sẻ thất bại.</string>
+    <string name="share_error_insufficient_storage">Không đủ chỗ để nhận tệp chia sẻ.</string>
+    <string name="share_error_copy_failed">Không sao chép được tệp chia sẻ.</string>
+    <string name="share_error_unsupported_type">Không hỗ trợ loại tệp này.</string>
+    <string name="share_error_mix_media">Không thể vừa ảnh vừa video trong một lần chia sẻ.</string>
+    <string name="share_error_one_video">Mỗi lần chỉ chia sẻ một video.</string>
+    <string name="share_error_too_many_images">Quá nhiều ảnh (tối đa %1$d ảnh mỗi lần).</string>
+    <string name="share_error_item_failed">Nén thất bại: %1$s.</string>
+    <string name="share_error_gps_failed">Chưa xóa được GPS. Không chia sẻ để tránh lộ vị trí.</string>
+    <string name="notify_channel_progress">Tiến độ nén</string>
+    <string name="notify_channel_progress_desc">Hiện tiến độ khi AeroShrink nén ở nền.</string>
+    <string name="notify_channel_summary">Tóm tắt nén và nén qua đêm</string>
+    <string name="notify_channel_summary_desc">Báo khi nén qua đêm xong hoặc tạm dừng vì máy nóng.</string>
+    <string name="notify_title_running">AeroShrink đang nén</string>
+    <string name="notify_title_paused">AeroShrink đã tạm dừng</string>
+    <string name="notify_body_running">%1$d / %2$d • Giải phóng %3$s</string>
+    <string name="notify_body_paused">Tạm dừng • %1$d / %2$d • Giải phóng %3$s</string>
+    <string name="notify_body_preparing">Đang chuẩn bị nén…</string>
+    <string name="notify_action_resume">Tiếp tục</string>
+    <string name="notify_action_pause">Tạm dừng</string>
+    <string name="notify_action_stop">Dừng</string>
+    <string name="notify_thermal_title">AeroShrink tạm dừng vì máy nóng</string>
+    <string name="notify_thermal_body">Máy nóng. AeroShrink đã tạm dừng và giữ nguyên tiến độ.</string>
+    <string name="notify_morning_title">Đã nén xong qua đêm</string>
+    <string name="notify_morning_body">Nén qua đêm đã giải phóng %1$s GB trên %2$d tệp — giữ nguyên chất lượng.</string>
+</resources>

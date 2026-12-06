@@ -321,6 +321,20 @@ final class HardwareVideoCompressorTests: XCTestCase {
     //   xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
     //     -destination 'platform=iOS Simulator,name=iPhone 16' \
     //     -only-testing:RunnerTests/HardwareVideoCompressorTests
+    func testDurationPolicyPrefersTrackClockAndRejects600msDrift() {
+        XCTAssertEqual(
+            HardwareVideoCompressor.preferredDurationSeconds(trackSeconds: 12.0, containerSeconds: 14.2),
+            12.0,
+            accuracy: 0.001
+        )
+        XCTAssertNil(
+            HardwareVideoCompressor.durationDriftMessage(outputSeconds: 12.0, sourceSeconds: 12.2)
+        )
+        XCTAssertNotNil(
+            HardwareVideoCompressor.durationDriftMessage(outputSeconds: 12.6, sourceSeconds: 12.0)
+        )
+    }
+
     func testPendingDeviceEncodeSuccessPathDocumented() {
         XCTAssertTrue(
             true,
