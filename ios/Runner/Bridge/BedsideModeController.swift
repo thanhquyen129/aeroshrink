@@ -214,7 +214,11 @@ final class BedsideModeController: @unchecked Sendable {
     }
 
     @discardableResult
-    func stop(reason: String, pauseActiveJob: Bool = false) -> BedsideModeStatus {
+    func stop(
+        reason: String,
+        pauseActiveJob: Bool = false,
+        pauseStatus: BatchJobStatus = .paused
+    ) -> BedsideModeStatus {
         var restoreBrightness: CGFloat?
         var jobToPause: String?
         var wasActive = false
@@ -243,7 +247,12 @@ final class BedsideModeController: @unchecked Sendable {
         }
 
         if wasActive && pauseActiveJob, let jobId = jobToPause {
-            let targetStatus: BatchJobStatus = reason.lowercased().contains("thermal") ? .thermalPaused : .paused
+            let targetStatus: BatchJobStatus
+            if pauseStatus == .thermalPaused || reason.lowercased().contains("thermal") {
+                targetStatus = .thermalPaused
+            } else {
+                targetStatus = .paused
+            }
             onControlledPauseRequested(jobId, targetStatus, reason)
         }
 
@@ -399,7 +408,8 @@ final class BedsideModeController: @unchecked Sendable {
         if level == .critical {
             _ = stop(
                 reason: AeroShrinkL10n.string("ios.bedside.thermal"),
-                pauseActiveJob: true
+                pauseActiveJob: true,
+                pauseStatus: .thermalPaused
             )
         }
     }
