@@ -104,6 +104,16 @@ void main() {
       ja.cloudMoneyClause(vnd: '10K–20K VND', usd: r'$1–$2'),
       isNot(contains('VND')),
     );
+    const en = AeroShrinkStrings('en');
+    final enClause = en.cloudMoneyClause(vnd: '10K–20K VND', usd: r'$1–$2');
+    expect(enClause, isNot(contains('VND')));
+    expect(enClause, r'~$1–$2');
+    final viLine = vi.applyAmountTemplate('cloudMaterial', vi.cloudMoneyClause(
+      vnd: '10K–20K VND',
+      usd: r'$1–$2',
+    ));
+    expect(viLine, 'Tiết kiệm ~10K–20K VND / ~\$1–\$2/năm trên iCloud / Google One');
+    expect(viLine.contains('~~'), isFalse);
   });
 
   test('error mapper hides raw English store and engine text', () {

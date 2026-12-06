@@ -12,11 +12,13 @@ import com.tbapp.aeroshrink.bridge.OvernightScheduleConfig
 import com.tbapp.aeroshrink.bridge.EnqueueBatchRequest
 import com.tbapp.aeroshrink.bridge.SafetyNetTrashStatus
 import com.tbapp.aeroshrink.engine.common.StorageGuard
+import android.database.sqlite.SQLiteConstraintException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -28,6 +30,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -417,4 +420,70 @@ class BatchQueueDatabaseAndRecoveryTest {
         assertTrue(updatedJob.trashCompleted)
         assertEquals(0L, updatedJob.pendingTrashCount)
     }
+
+    @Test
+    fun sameSourceCanBeQueuedAgainWhenItemIdIsNew() {
+        val source = "content://media/external/video/media/1118"
+        database.insertBatchJob(enqueue("job_first", "asset_1118_a", source), nowMs = 1L)
+        val second = database.insertBatchJob(
+            enqueue("job_second", "asset_1118_b", source),
+            nowMs = 2L,
+        )
+        assertEquals(BatchJobStatus.QUEUED, second.status)
+        assertEquals(1L, second.totalCount)
+        assertEquals(
+            "asset_1118_a",
+            database.listJobItems("job_first").single().itemId,
+        )
+        assertEquals(
+            "asset_1118_b",
+            database.listJobItems("job_second").single().itemId,
+        )
+    }
+
+    @Test
+    fun reusedItemIdIsRejectedByThePrimaryKey() {
+        val source = "content://media/external/video/media/1118"
+        database.insertBatchJob(enqueue("job_first", "asset_1118", source), nowMs = 1L)
+        val thrown = assertThrows(ExecutionException::class.java) {
+            database.insertBatchJob(enqueue("job_second", "asset_1118", source), nowMs = 2L)
+        }
+        var cause: Throwable? = thrown
+        var found = false
+        while (cause != null) {
+            if (cause is SQLiteConstraintException &&
+                cause.message?.contains("batch_items.item_id") == true
+            ) {
+                found = true
+                break
+            }
+            cause = cause.cause
+        }
+        assertTrue(found)
+        assertNotNull(database.getJobSnapshot("job_first"))
+        assertNull(database.getJobSnapshot("job_second"))
+    }
+
+    private fun enqueue(jobId: String, itemId: String, sourceUri: String) = EnqueueBatchRequest(
+        jobId = jobId,
+        trigger = BatchJobTrigger.MANUAL,
+        preset = BatchPreset.SMART_BALANCE,
+        outputFormat = BatchOutputFormat.AUTO_OPTIMAL,
+        stripPrivacyMetadata = false,
+        autoCommitToGallery = true,
+        items = listOf(
+            BatchItemInput(
+                itemId = itemId,
+                sourceUri = sourceUri,
+                displayName = "clip.mp4",
+                mediaType = BatchMediaType.VIDEO,
+                originalSizeBytes = 111_800_000L,
+                albumName = "Camera",
+                creationTimeEpochMs = 1_700_000_000_000L,
+                targetSizeBytes = null,
+                maxDimensionPx = null,
+                muteAudio = false,
+            ),
+        ),
+    )
 }

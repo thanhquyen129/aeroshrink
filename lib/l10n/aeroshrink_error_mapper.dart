@@ -161,9 +161,30 @@ class AeroShrinkErrorMapper {
 
   /// Last-resort UI string. Never returns the raw English leak.
   static String sanitize(AeroShrinkStrings strings, String raw) {
+    return strings.text(faultKeyForThrown(raw));
+  }
+
+  /// Key for a native/Dart failure. Known engine and queue failures keep a
+  /// specific `err*` key. A duplicate `batch_items.item_id` is one of those.
+  static String faultKeyForThrown(Object error) {
+    final raw = error.toString();
     final matched = _match(raw);
-    if (matched != null) return strings.text(matched);
-    return strings.errGeneric;
+    if (matched != null) return matched;
+    final lower = raw.toLowerCase();
+    if (lower.contains('unique constraint failed: batch_items.item_id') ||
+        lower.contains('sqlite_constraint_primarykey')) {
+      return 'errGalleryCommitFailed';
+    }
+    if (lower.contains('insufficient storage')) return 'errInsufficientStorage';
+    if (lower.contains('permission denied')) return 'errPermissionDenied';
+    if (lower.contains('hardware video encoder') ||
+        lower.contains('hardwareencoderbusy')) {
+      return 'errEncoderBusy';
+    }
+    if (lower.contains('cloud') && lower.contains('not downloaded')) {
+      return 'errCloudNotDownloaded';
+    }
+    return 'errGeneric';
   }
 
   static String? _match(String? raw) {

@@ -27,6 +27,12 @@ enum BloatRadarPhase {
   error,
 }
 
+class ShrinkEnqueueFailed implements Exception {
+  ShrinkEnqueueFailed(this.faultKey);
+
+  final String faultKey;
+}
+
 class BloatRadarController extends ChangeNotifier {
   BloatRadarController({
     required MediaScannerGateway scanner,
@@ -446,20 +452,31 @@ class BloatRadarController extends ChangeNotifier {
     _safeNotify();
     final jobId =
         'job_${DateTime.now().millisecondsSinceEpoch}_${items.length}';
-    final snapshot = await _batchQueue.enqueueBatch(
-      EnqueueBatchRequest(
-        jobId: jobId,
-        trigger: overnight ? BatchJobTrigger.overnight : BatchJobTrigger.manual,
-        preset: mapPreviewPresetToBatchPreset(_preset),
-        outputFormat: BatchOutputFormat.autoOptimal,
-        stripPrivacyMetadata: false,
-        autoCommitToGallery: true,
-        items: items,
-      ),
-    );
-    _activeJob = snapshot;
-    _safeNotify();
-    return snapshot;
+    try {
+      final snapshot = await _batchQueue.enqueueBatch(
+        EnqueueBatchRequest(
+          jobId: jobId,
+          trigger: overnight ? BatchJobTrigger.overnight : BatchJobTrigger.manual,
+          preset: mapPreviewPresetToBatchPreset(_preset),
+          outputFormat: BatchOutputFormat.autoOptimal,
+          stripPrivacyMetadata: false,
+          autoCommitToGallery: true,
+          items: items,
+        ),
+      );
+      _activeJob = snapshot;
+      _safeNotify();
+      return snapshot;
+    } catch (error, stack) {
+      debugPrint('AeroShrink enqueue failed: $error\n$stack');
+      _phase = _accessLevel == LibraryAccessLevel.limited
+          ? BloatRadarPhase.limitedAccess
+          : BloatRadarPhase.ready;
+      _faultKey = AeroShrinkErrorMapper.faultKeyForThrown(error);
+      _rawFault = null;
+      _safeNotify();
+      throw ShrinkEnqueueFailed(_faultKey!);
+    }
   }
 
   Future<TrashOriginalsResult?> trashActiveJob() async {

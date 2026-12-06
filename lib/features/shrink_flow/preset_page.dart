@@ -117,6 +117,11 @@ class _PresetPageState extends State<PresetPage> {
                         SnackBar(content: Text(message)),
                       );
                       _openPaywall();
+                    } on ShrinkEnqueueFailed catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(s.text(error.faultKey))),
+                      );
                     } on StoragePreflightBlocked catch (error) {
                       if (!context.mounted) return;
                       await showDialog<void>(

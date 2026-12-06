@@ -25,9 +25,23 @@ BatchPreset mapPreviewPresetToBatchPreset(ScanPreviewPreset preset) {
   };
 }
 
+int _batchItemSerial = 0;
+
+/// Queue row id. `batch_items.item_id` is a global primary key, so a second
+/// shrink of the same asset must not reuse [ScoredMediaItem.assetId].
+String newBatchItemId(String assetId) {
+  _batchItemSerial = (_batchItemSerial + 1) & 0xFFFF;
+  final micros = DateTime.now().microsecondsSinceEpoch.toRadixString(16);
+  final serial = _batchItemSerial.toRadixString(16).padLeft(4, '0');
+  final hash = assetId.hashCode.toUnsigned(32).toRadixString(16).padLeft(8, '0');
+  final id = 'it$micros$serial$hash';
+  if (id.length <= 64) return id;
+  return id.substring(id.length - 64);
+}
+
 BatchItemInput mapScoredToBatchItem(ScoredMediaItem item) {
   return BatchItemInput(
-    itemId: item.assetId,
+    itemId: newBatchItemId(item.assetId),
     sourceUri: item.header.sourceUri,
     displayName: item.header.displayName,
     mediaType: mapScanKindToBatchMediaType(item.header.kind),
