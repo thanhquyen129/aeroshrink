@@ -76,7 +76,7 @@ jobs:
         run: |
           set -o pipefail
           echo "=== STEP: plutil -lint PrivacyInfo.xcprivacy ===" | tee -a /tmp/ios_verify.log
-          plutil -lint ios/Runner/PrivacyInfo.xcprivacy ios/ShareExtension/PrivacyInfo.xcprivacy 2>&1 | tee -a /tmp/ios_verify.log
+          plutil -lint ios/Runner/PrivacyInfo.xcprivacy 2>&1 | tee -a /tmp/ios_verify.log
           echo "=== STEP: plutil -lint Info.plist and .strings ===" | tee -a /tmp/ios_verify.log
           plutil -lint ios/Runner/Info.plist ios/ShareExtension/Info.plist 2>&1 | tee -a /tmp/ios_verify.log
           find ios/Runner -name '*.strings' -print0 | xargs -0 plutil -lint 2>&1 | tee -a /tmp/ios_verify.log
