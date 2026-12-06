@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/generated/media_scanner_api.g.dart';
 import '../../l10n/aeroshrink_strings.dart';
+import '../../l10n/language_picker_sheet.dart';
 import '../batch_queue/batch_queue_repository.dart';
 import '../monetization/freemium_gate.dart';
 import '../monetization/lifetime_paywall_page.dart';
@@ -79,9 +80,14 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
         title: Text(s.appTitle),
         actions: [
           IconButton(
+            tooltip: s.languageTooltip,
+            onPressed: () => showAppLanguageSheet(context),
+            icon: const Icon(Icons.language),
+          ),
+          IconButton(
             tooltip: widget.monetization.isLifetimeUnlocked
                 ? s.lifetimeOwned
-                : s.lifetimeCta,
+                : s.paywallTitle,
             onPressed: _openPaywall,
             icon: Icon(
               widget.monetization.isLifetimeUnlocked
@@ -155,7 +161,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
       case BloatRadarPhase.completed:
         return _readyBody(s);
       case BloatRadarPhase.error:
-        return Center(child: Text(c.errorMessage ?? 'Error'));
+        return Center(child: Text(c.localizedError(s) ?? s.errGeneric));
     }
   }
 
@@ -254,12 +260,12 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage> {
                 onPressed: () {
                   setState(() => _selectMode = !_selectMode);
                 },
-                child: Text(_selectMode ? 'Done' : 'Select'),
+                child: Text(_selectMode ? s.selectDone : s.selectMode),
               ),
               if (c.selectedCount > 0)
                 TextButton(
                   onPressed: c.clearSelection,
-                  child: const Text('Clear'),
+                  child: Text(s.selectClear),
                 ),
             ],
           ),

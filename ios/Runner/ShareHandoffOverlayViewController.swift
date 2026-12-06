@@ -35,18 +35,18 @@ final class ShareHandoffOverlayViewController: UIViewController {
         card.translatesAutoresizingMaskIntoConstraints = false
 
         let title = UILabel()
-        title.text = "Share Handoff"
+        title.text = AeroShrinkL10n.string("ios.overlay.title")
         title.font = .preferredFont(forTextStyle: .title2)
 
         statusLabel.numberOfLines = 0
         statusLabel.textAlignment = .center
-        statusLabel.text = "Loading staged media…"
+        statusLabel.text = AeroShrinkL10n.string("ios.overlay.loading")
 
-        actionButton.setTitle("Compress & Share", for: .normal)
+        actionButton.setTitle(AeroShrinkL10n.string("ios.share.button"), for: .normal)
         actionButton.addTarget(self, action: #selector(runHandoff), for: .touchUpInside)
 
         let close = UIButton(type: .system)
-        close.setTitle("Dismiss", for: .normal)
+        close.setTitle(AeroShrinkL10n.string("ios.overlay.dismiss"), for: .normal)
         close.addTarget(self, action: #selector(dismissOverlay), for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [title, statusLabel, actionButton, close])
@@ -74,7 +74,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
 
     @objc private func runHandoff() {
         actionButton.isEnabled = false
-        statusLabel.text = "Compressing staged files…"
+        statusLabel.text = AeroShrinkL10n.string("ios.overlay.compressing")
         Task { [weak self] in
             await self?.executeHandoff()
         }
@@ -87,7 +87,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let stripPrivacy = json["stripPrivacy"] as? Bool,
               let sessionId = json["sessionId"] as? String else {
-            await updateStatus("Handoff manifest missing or invalid.")
+            await updateStatus(AeroShrinkL10n.string("ios.overlay.badManifest"))
             return
         }
 
@@ -95,7 +95,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
         let inputs = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?
             .filter { $0.lastPathComponent != "manifest.json" } ?? []
         if inputs.isEmpty {
-            await updateStatus("No staged input files in handoff folder.")
+            await updateStatus(AeroShrinkL10n.string("ios.share.noItems"))
             return
         }
 
@@ -126,7 +126,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
                     onProgress: { _ in }
                 )
                 guard result.status == .success, let path = result.outputTempPath else {
-                    await updateStatus(result.errorMessage ?? "Video handoff compression failed.")
+                    await updateStatus(AeroShrinkL10n.string("ios.share.imageFailed"))
                     return
                 }
                 outputs.append(URL(fileURLWithPath: path))
@@ -150,7 +150,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
                     onProgress: { _ in }
                 )
                 guard result.status == .success, let path = result.outputTempPath else {
-                    await updateStatus(result.errorMessage ?? "Image handoff compression failed.")
+                    await updateStatus(AeroShrinkL10n.string("ios.share.imageFailed"))
                     return
                 }
                 outputs.append(URL(fileURLWithPath: path))
@@ -158,7 +158,7 @@ final class ShareHandoffOverlayViewController: UIViewController {
         }
 
         await MainActor.run {
-            statusLabel.text = "Opening share sheet…"
+            statusLabel.text = AeroShrinkL10n.string("ios.overlay.opening")
             let controller = UIActivityViewController(activityItems: outputs, applicationActivities: nil)
             controller.completionWithItemsHandler = { [weak self] _, _, _, _ in
                 ShareAppGroupPaths.deleteSessionDirs(sessionId: sessionId)

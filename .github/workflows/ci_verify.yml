@@ -76,7 +76,10 @@ jobs:
         run: |
           set -o pipefail
           echo "=== STEP: plutil -lint PrivacyInfo.xcprivacy ===" | tee -a /tmp/ios_verify.log
-          plutil -lint ios/Runner/PrivacyInfo.xcprivacy 2>&1 | tee -a /tmp/ios_verify.log
+          plutil -lint ios/Runner/PrivacyInfo.xcprivacy ios/ShareExtension/PrivacyInfo.xcprivacy 2>&1 | tee -a /tmp/ios_verify.log
+          echo "=== STEP: plutil -lint Info.plist and .strings ===" | tee -a /tmp/ios_verify.log
+          plutil -lint ios/Runner/Info.plist ios/ShareExtension/Info.plist 2>&1 | tee -a /tmp/ios_verify.log
+          find ios/Runner -name '*.strings' -print0 | xargs -0 plutil -lint 2>&1 | tee -a /tmp/ios_verify.log
           echo "=== STEP: flutter build ios --simulator --no-codesign ===" | tee -a /tmp/ios_verify.log
           flutter build ios --simulator --no-codesign 2>&1 | tee -a /tmp/ios_verify.log
           echo "=== STEP: PrivacyInfo bundle + ShareExtension billing exclusion ===" | tee -a /tmp/ios_verify.log
@@ -94,6 +97,17 @@ jobs:
             exit 1
           fi
           echo "ShareExtension billing symbols: 0" | tee -a /tmp/ios_verify.log
+          if nm -U "$EXT/ShareExtension" | grep -E "FlutterEngine|GeneratedPluginRegistrant|FlutterDartProject|FlutterViewController"; then
+            echo "ShareExtension binary references Flutter symbols" | tee -a /tmp/ios_verify.log
+            exit 1
+          fi
+          echo "ShareExtension Flutter symbols: 0" | tee -a /tmp/ios_verify.log
+          echo "=== STEP: Localizable.strings in Runner.app and ShareExtension.appex ===" | tee -a /tmp/ios_verify.log
+          for loc in vi en ar ja; do
+            test -f "$APP/$loc.lproj/Localizable.strings"
+            test -f "$EXT/$loc.lproj/Localizable.strings"
+            echo "present $loc.lproj/Localizable.strings in Runner.app and ShareExtension.appex" | tee -a /tmp/ios_verify.log
+          done
 
       - name: Install CocoaPods dependencies
         working-directory: ios

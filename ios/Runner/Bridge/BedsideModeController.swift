@@ -133,7 +133,7 @@ final class BedsideModeController: @unchecked Sendable {
                 screenDimmed: false,
                 idleTimerDisabled: false,
                 activeJobId: nil,
-                stopReason: "Lifetime unlock required for Bedside Mode."
+                stopReason: AeroShrinkL10n.string("ios.bedside.lifetime")
             )
             onStatusChanged(status)
             return status
@@ -154,7 +154,7 @@ final class BedsideModeController: @unchecked Sendable {
                 screenDimmed: false,
                 idleTimerDisabled: false,
                 activeJobId: nil,
-                stopReason: "Connect charger before starting Bedside Mode."
+                stopReason: AeroShrinkL10n.string("ios.bedside.charger")
             )
             onStatusChanged(status)
             return status
@@ -169,7 +169,7 @@ final class BedsideModeController: @unchecked Sendable {
                 screenDimmed: false,
                 idleTimerDisabled: false,
                 activeJobId: nil,
-                stopReason: "Battery level (\(percent)%) is below minimum threshold (\(minPercent)%)."
+                stopReason: AeroShrinkL10n.string("ios.bedside.batteryLow", percent, minPercent)
             )
             onStatusChanged(status)
             return status
@@ -184,7 +184,7 @@ final class BedsideModeController: @unchecked Sendable {
                 screenDimmed: false,
                 idleTimerDisabled: false,
                 activeJobId: nil,
-                stopReason: "Device thermal state is critical; cannot start Bedside Mode."
+                stopReason: AeroShrinkL10n.string("ios.bedside.thermal")
             )
             onStatusChanged(status)
             return status
@@ -285,7 +285,7 @@ final class BedsideModeController: @unchecked Sendable {
         let shouldStop = isActive && (activeJobId == nil || activeJobId == jobId)
         lock.unlock()
         if shouldStop {
-            _ = stop(reason: "Thermal guard paused batch: \(reason)", pauseActiveJob: false)
+            _ = stop(reason: AeroShrinkL10n.string("ios.bedside.thermal"), pauseActiveJob: false)
         }
     }
 
@@ -299,7 +299,7 @@ final class BedsideModeController: @unchecked Sendable {
         case .awaitingTrash, .completed:
             _ = stop(reason: "Batch completed.", pauseActiveJob: false)
         case .thermalPaused:
-            _ = stop(reason: "Batch paused due to device thermal state.", pauseActiveJob: false)
+            _ = stop(reason: AeroShrinkL10n.string("ios.bedside.thermal"), pauseActiveJob: false)
         case .paused:
             _ = stop(reason: snapshot.lastErrorMessage ?? "Batch paused.", pauseActiveJob: false)
         case .cancelled:
@@ -375,7 +375,7 @@ final class BedsideModeController: @unchecked Sendable {
     private func handleBatteryStateChanged() {
         guard isModeActive() else { return }
         if !isCurrentlyCharging() {
-            _ = stop(reason: "Charger unplugged — Bedside Mode stopped safely.", pauseActiveJob: true)
+            _ = stop(reason: AeroShrinkL10n.string("ios.bedside.unplugged"), pauseActiveJob: true)
         }
     }
 
@@ -387,7 +387,7 @@ final class BedsideModeController: @unchecked Sendable {
         let minPercent = max(5, min(95, minBatteryPercentProvider()))
         if percent < minPercent {
             _ = stop(
-                reason: "Battery dropped to \(percent)% (below \(minPercent)%) — Bedside Mode stopped.",
+                reason: AeroShrinkL10n.string("ios.bedside.batteryLow", percent, minPercent),
                 pauseActiveJob: true
             )
         }
@@ -398,7 +398,7 @@ final class BedsideModeController: @unchecked Sendable {
         let level = thermalLevelProvider()
         if level == .critical {
             _ = stop(
-                reason: "Device reached critical thermal state — Bedside Mode stopped.",
+                reason: AeroShrinkL10n.string("ios.bedside.thermal"),
                 pauseActiveJob: true
             )
         }

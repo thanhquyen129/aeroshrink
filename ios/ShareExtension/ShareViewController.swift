@@ -26,18 +26,19 @@ final class ShareViewController: UIViewController {
         titleLabel.font = .preferredFont(forTextStyle: .title2)
 
         let stripLabel = UILabel()
-        stripLabel.text = "Strip GPS & camera info"
+        stripLabel.text = AeroShrinkL10n.string("ios.share.strip")
         stripPrivacySwitch.isOn = true
         presetControl.selectedSegmentIndex = 0
         presetControl.apportionsSegmentWidthsByContent = true
+        applySegmentTitles()
 
         statusLabel.numberOfLines = 0
         statusLabel.textAlignment = .center
-        statusLabel.text = "Preparing…"
+        statusLabel.text = AeroShrinkL10n.string("ios.share.preparing")
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
         statusLabel.textColor = .secondaryLabel
 
-        shareButton.setTitle("Compress & Share", for: .normal)
+        shareButton.setTitle(AeroShrinkL10n.string("ios.share.button"), for: .normal)
         shareButton.isEnabled = false
         shareButton.addTarget(self, action: #selector(onShareTapped), for: .touchUpInside)
 
@@ -59,6 +60,14 @@ final class ShareViewController: UIViewController {
         ])
     }
 
+    private func applySegmentTitles() {
+        let zalo = AeroShrinkL10n.currentLanguageTag() == "vi" ? "Zalo HD" : "HD"
+        let titles = [zalo, "WA 16MB", "Mail 25MB", "100KB", "200KB"]
+        for (index, title) in titles.enumerated() {
+            presetControl.setTitle(title, forSegmentAt: index)
+        }
+    }
+
     private func selectedPreset() -> SharePipeline.SharePresetKind {
         switch presetControl.selectedSegmentIndex {
         case 1: return .whatsApp16
@@ -71,7 +80,7 @@ final class ShareViewController: UIViewController {
 
     private func ingestSharedItems() {
         guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            fail("No share items.")
+            fail(AeroShrinkL10n.string("ios.share.noItems"))
             return
         }
         let group = DispatchGroup()
@@ -91,7 +100,7 @@ final class ShareViewController: UIViewController {
                     provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, error in
                         defer { group.leave() }
                         guard let url else {
-                            lock.lock(); ingestError = error?.localizedDescription ?? "Video load failed"; lock.unlock()
+                            lock.lock(); ingestError = AeroShrinkL10n.string("ios.share.unsupported"); lock.unlock()
                             return
                         }
                         if let staged = self.stageFile(url, stagingDir: stagingDir, isVideo: true) {
@@ -105,7 +114,7 @@ final class ShareViewController: UIViewController {
                     provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
                         defer { group.leave() }
                         guard let url else {
-                            lock.lock(); ingestError = error?.localizedDescription ?? "Image load failed"; lock.unlock()
+                            lock.lock(); ingestError = AeroShrinkL10n.string("ios.share.unsupported"); lock.unlock()
                             return
                         }
                         if let staged = self.stageFile(url, stagingDir: stagingDir, isVideo: false) {
@@ -125,25 +134,25 @@ final class ShareViewController: UIViewController {
                 return
             }
             if collected.isEmpty {
-                self.fail("No supported images or videos.")
+                self.fail(AeroShrinkL10n.string("ios.share.unsupported"))
                 return
             }
             let videos = collected.filter(\.isVideo).count
             let images = collected.count - videos
             if videos > 0 && images > 0 {
-                self.fail("Cannot mix images and video in one share session.")
+                self.fail(AeroShrinkL10n.string("ios.share.mix"))
                 return
             }
             if videos > 1 {
-                self.fail("Share one video at a time.")
+                self.fail(AeroShrinkL10n.string("ios.share.oneVideo"))
                 return
             }
             if images > 10 {
-                self.fail("Too many images (max 10 per share).")
+                self.fail(AeroShrinkL10n.string("ios.share.tooMany", 10))
                 return
             }
             self.stagedItems = collected
-            self.statusLabel.text = "Ready: \(images) image(s), \(videos) video(s)."
+            self.statusLabel.text = AeroShrinkL10n.string("ios.share.ready", images, videos)
             self.shareButton.isEnabled = true
         }
     }
@@ -170,7 +179,7 @@ final class ShareViewController: UIViewController {
         guard !isBusy else { return }
         isBusy = true
         shareButton.isEnabled = false
-        statusLabel.text = "Compressing…"
+        statusLabel.text = AeroShrinkL10n.string("ios.share.compressing")
 
         Task { [weak self] in
             guard let self else { return }
@@ -181,7 +190,7 @@ final class ShareViewController: UIViewController {
                 preset: self.selectedPreset()
             ) { progress in
                 DispatchQueue.main.async {
-                    self.statusLabel.text = String(format: "Compressing… %.0f%%", progress * 100)
+                    self.statusLabel.text = AeroShrinkL10n.string("ios.share.progress", progress * 100)
                 }
             }
             await MainActor.run {
@@ -205,7 +214,7 @@ final class ShareViewController: UIViewController {
                 panel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
             ])
             ShareHandoffPresenter.attemptOpenMainApp(token: token, from: self)
-            statusLabel.text = "Handoff staged. Open AeroShrink main app."
+            statusLabel.text = AeroShrinkL10n.string("ios.share.handoffStatus")
             isBusy = false
             _ = sessionId
         case .ready(let outputs, let sessionId):

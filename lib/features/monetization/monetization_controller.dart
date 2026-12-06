@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/generated/billing_api.g.dart';
+import '../../l10n/aeroshrink_error_mapper.dart';
+import '../../l10n/aeroshrink_strings.dart';
 import 'billing_gateway.dart';
 import 'freemium_gate.dart';
 
@@ -13,7 +15,8 @@ class MonetizationController extends ChangeNotifier {
   String? formattedPrice;
   bool priceFromStore = false;
   BillingPurchaseState state = BillingPurchaseState.unknown;
-  String? statusMessage;
+  BillingErrorCode errorCode = BillingErrorCode.none;
+  String? _rawStatus;
   bool busy = false;
 
   Future<void> initialize() async {
@@ -42,7 +45,8 @@ class MonetizationController extends ChangeNotifier {
         }
       }
     } catch (error) {
-      statusMessage = error.toString();
+      _rawStatus = error.toString();
+      errorCode = BillingErrorCode.unknown;
       priceFromStore = formattedPrice != null;
     } finally {
       busy = false;
@@ -70,7 +74,8 @@ class MonetizationController extends ChangeNotifier {
         isLifetimeUnlocked = true;
       }
     } catch (error) {
-      statusMessage = error.toString();
+      _rawStatus = error.toString();
+      errorCode = BillingErrorCode.unknown;
     } finally {
       busy = false;
       notifyListeners();
@@ -80,16 +85,25 @@ class MonetizationController extends ChangeNotifier {
   void _apply(EntitlementSnapshot snapshot) {
     isLifetimeUnlocked = snapshot.isLifetimeUnlocked;
     state = snapshot.state;
-    statusMessage = snapshot.errorMessage;
+    errorCode = snapshot.errorCode;
+    _rawStatus = snapshot.errorMessage;
   }
 
-  String priceLine({required bool isVi}) {
+  /// Store and engine text is mapped. The raw English sentence is never returned.
+  String? localizedStatus(AeroShrinkStrings strings) {
+    return AeroShrinkErrorMapper.billing(
+      strings: strings,
+      code: errorCode,
+      state: state,
+      raw: _rawStatus,
+    );
+  }
+
+  String priceLine(AeroShrinkStrings strings) {
     if (priceFromStore && formattedPrice != null && formattedPrice!.isNotEmpty) {
       return formattedPrice!;
     }
-    return isVi
-        ? 'Giá hiện khi cửa hàng trực tuyến — mua một lần, dùng mãi.'
-        : 'Price appears when the store is online — pay once, own forever.';
+    return strings.paywallPriceFallback;
   }
 
   static const String productId = FreemiumGate.lifetimeProductId;

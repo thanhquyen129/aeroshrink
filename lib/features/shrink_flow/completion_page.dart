@@ -55,10 +55,10 @@ class _CompletionPageState extends State<CompletionPage>
     final s = AeroShrinkStrings.of(context);
     final savings = widget.controller.lastSavings;
     final cloudLine = savings == null
-        ? s.cloudSavings('—', '—')
+        ? s.cloudNone
         : CloudSavingsCalculator.formatDisplayLine(
             estimate: savings,
-            isVi: s.isVi,
+            strings: s,
             formatVnd: _fmtVnd,
           );
 

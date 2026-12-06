@@ -1,0 +1,2 @@
+"NSPhotoLibraryUsageDescription" = "AeroShrink читает только выбранные фото и видео для аппаратного сжатия на устройстве.";
+"NSPhotoLibraryAddUsageDescription" = "AeroShrink сохраняет сжатые файлы в исходные альбомы с датой съёмки и метаданными.";

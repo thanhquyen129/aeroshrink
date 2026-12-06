@@ -36,18 +36,18 @@ class LifetimePaywallPage extends StatelessWidget {
               Text(
                 CloudSavingsCalculator.formatDisplayLine(
                   estimate: savings,
-                  isVi: s.isVi,
+                  strings: s,
                   formatVnd: (value) => value.toString(),
                 ),
               ),
               const SizedBox(height: 16),
               Text(
-                controller.priceLine(isVi: s.isVi),
+                controller.priceLine(s),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (controller.statusMessage != null) ...[
+              if (controller.localizedStatus(s) != null) ...[
                 const SizedBox(height: 8),
-                Text(controller.statusMessage!),
+                Text(controller.localizedStatus(s)!),
               ],
               const SizedBox(height: 16),
               Text(s.paywallFreeKeeps),

@@ -326,8 +326,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
         let clampedBytes = max(0, bytesSaved)
         let gb = Double(clampedBytes) / 1_000_000_000.0
         let formattedGb = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), gb)
-        let noun = filesCommitted == 1 ? "file" : "files"
-        return "Overnight Shrink freed \(formattedGb) GB across \(filesCommitted) \(noun) — quality preserved."
+        return AeroShrinkL10n.string("ios.morning.body", formattedGb, Int(filesCommitted))
     }
 
     private func requestNotificationAuthorizationIfNeeded() {
@@ -336,7 +335,7 @@ final class OvernightBackgroundTaskManager: @unchecked Sendable {
 
     private func postMorningSummaryNotification(jobId: String, bytesSaved: Int64, filesCommitted: Int64) {
         let content = UNMutableNotificationContent()
-        content.title = "AeroShrink Overnight Shrink"
+        content.title = AeroShrinkL10n.string("ios.morning.title")
         content.body = Self.formatMorningSummaryBody(bytesSaved: bytesSaved, filesCommitted: filesCommitted)
         content.sound = .default
         content.userInfo = ["jobId": jobId, "action": "awaiting_trash"]

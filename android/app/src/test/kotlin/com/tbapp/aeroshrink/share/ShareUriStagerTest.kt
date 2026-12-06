@@ -1,11 +1,21 @@
 package com.tbapp.aeroshrink.share
 
+import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ShareUriStagerTest {
+
+    private val context: Context
+        get() = RuntimeEnvironment.getApplication()
 
     @Test
     fun sniffMimeFromHeader_detectsCommonFormatsIncludingHeicAndWebp() {
@@ -39,17 +49,17 @@ class ShareUriStagerTest {
 
     @Test
     fun validateBatchCounts_rejectsMixOverLimitAndMultiVideo() {
-        assertNull(ShareUriStager.validateBatchCounts(imageCount = 3, videoCount = 0))
-        assertNull(ShareUriStager.validateBatchCounts(imageCount = 0, videoCount = 1))
-        assertNull(ShareUriStager.validateBatchCounts(imageCount = 10, videoCount = 0))
+        assertNull(ShareUriStager.validateBatchCounts(context, imageCount = 3, videoCount = 0))
+        assertNull(ShareUriStager.validateBatchCounts(context, imageCount = 0, videoCount = 1))
+        assertNull(ShareUriStager.validateBatchCounts(context, imageCount = 10, videoCount = 0))
 
-        val mix = ShareUriStager.validateBatchCounts(imageCount = 1, videoCount = 1)
+        val mix = ShareUriStager.validateBatchCounts(context, imageCount = 1, videoCount = 1)
         assertTrue(mix!!.contains("mix", ignoreCase = true))
 
-        val multiVideo = ShareUriStager.validateBatchCounts(imageCount = 0, videoCount = 2)
+        val multiVideo = ShareUriStager.validateBatchCounts(context, imageCount = 0, videoCount = 2)
         assertTrue(multiVideo!!.contains("one video", ignoreCase = true))
 
-        val tooMany = ShareUriStager.validateBatchCounts(imageCount = 11, videoCount = 0)
+        val tooMany = ShareUriStager.validateBatchCounts(context, imageCount = 11, videoCount = 0)
         assertTrue(tooMany!!.contains("10"))
     }
 }

@@ -8,6 +8,8 @@ import '../../core/contracts/media_scanner_gateway.dart';
 import '../../core/generated/batch_queue_api.g.dart';
 import '../../core/generated/media_engine_api.g.dart';
 import '../../core/generated/media_scanner_api.g.dart';
+import '../../l10n/aeroshrink_error_mapper.dart';
+import '../../l10n/aeroshrink_strings.dart';
 import '../cloud_bill/cloud_savings_calculator.dart';
 import '../monetization/freemium_gate.dart';
 import 'bloat_score.dart';
@@ -69,7 +71,8 @@ class BloatRadarController extends ChangeNotifier {
   LibraryHeadline _headline =
       const LibraryHeadline(totalBytes: 0, estimatedReclaimableBytes: 0);
   double _scanProgress = 0;
-  String? _errorMessage;
+  String? _faultKey;
+  String? _rawFault;
   BatchJobSnapshot? _activeJob;
   CloudSavingsEstimate? _lastSavings;
   int? _lastHeaderScanDurationMs;
@@ -84,7 +87,13 @@ class BloatRadarController extends ChangeNotifier {
   ScanPreviewPreset get preset => _preset;
   LibraryHeadline get headline => _headline;
   double get scanProgress => _scanProgress;
-  String? get errorMessage => _errorMessage;
+  String? localizedError(AeroShrinkStrings strings) {
+    final key = _faultKey;
+    if (key != null) return strings.text(key);
+    final raw = _rawFault;
+    if (raw == null || raw.trim().isEmpty) return null;
+    return AeroShrinkErrorMapper.sanitize(strings, raw);
+  }
   BatchJobSnapshot? get activeJob => _activeJob;
   CloudSavingsEstimate? get lastSavings => _lastSavings;
   /// Pure native header-index duration (excludes Flutter cold-start).
@@ -158,7 +167,8 @@ class BloatRadarController extends ChangeNotifier {
   Future<void> refreshLibrary() async {
     _phase = BloatRadarPhase.scanning;
     _scanProgress = 0;
-    _errorMessage = null;
+    _faultKey = null;
+    _rawFault = null;
     _headersById.clear();
     _scored.clear();
     _selectedIds.clear();
@@ -221,9 +231,10 @@ class BloatRadarController extends ChangeNotifier {
         _phase = BloatRadarPhase.ready;
       }
       _safeNotify();
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('AeroShrink library scan failed: $e\n$stack');
       _phase = BloatRadarPhase.error;
-      _errorMessage = e.toString();
+      _faultKey = 'errScanFailed';
       _safeNotify();
     }
   }
@@ -462,7 +473,11 @@ class BloatRadarController extends ChangeNotifier {
       return;
     }
     _activeJob = snapshot;
-    if (snapshot.status == BatchJobStatus.awaitingTrash ||
+    if (snapshot.status == BatchJobStatus.failed) {
+      _phase = BloatRadarPhase.error;
+      _faultKey = null;
+      _rawFault = snapshot.lastErrorMessage;
+    } else if (snapshot.status == BatchJobStatus.awaitingTrash ||
         snapshot.status == BatchJobStatus.completed) {
       _phase = BloatRadarPhase.completed;
       _lastSavings = _cloudCalculator.estimate(snapshot.totalBytesSaved);

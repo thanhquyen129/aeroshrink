@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink で共有</string>
+    <string name="share_preset_header">圧縮レベルを選択</string>
+    <string name="share_preset_zalo_hd">HD 高精細（標準）</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">申請・書類用 (≤100 KB)</string>
+    <string name="share_preset_gov_200">申請・書類用 (≤200 KB)</string>
+    <string name="share_preset_custom">目標サイズを指定</string>
+    <string name="share_custom_target_hint">目標サイズ</string>
+    <string name="share_error_custom_target">0 KBより大きいサイズを入力してください。</string>
+    <string name="share_strip_gps_label">GPS位置情報とカメラ情報を削除</string>
+    <string name="share_action_share">共有</string>
+    <string name="share_action_cancel">キャンセル</string>
+    <string name="share_progress_format">圧縮中… %1$d%%</string>
+    <string name="share_chooser_title">圧縮メディアを共有</string>
+    <string name="share_error_no_content">共有できる写真や動画がありません。</string>
+    <string name="share_error_no_output">共有可能なファイルを作成できませんでした。</string>
+    <string name="share_error_generic">共有用の圧縮に失敗しました。</string>
+    <string name="share_error_insufficient_storage">共有ファイルの準備に必要な空き容量が不足しています。</string>
+    <string name="share_error_copy_failed">共有ファイルのコピーに失敗しました。</string>
+    <string name="share_error_unsupported_type">対応していないファイル形式です。</string>
+    <string name="share_error_mix_media">写真と動画を同時に混ぜて共有はできません。</string>
+    <string name="share_error_one_video">動画は1本ずつ共有してください。</string>
+    <string name="share_error_too_many_images">写真が多すぎます（1回最大 %1$d 枚）。</string>
+    <string name="share_error_item_failed">圧縮に失敗しました：%1$s</string>
+    <string name="share_error_gps_failed">GPS削除に失敗したためプライバシー保護で共有を中止しました。</string>
+    <string name="notify_channel_progress">圧縮の進行状況</string>
+    <string name="notify_channel_progress_desc">バックグラウンド圧縮の進捗を表示します。</string>
+    <string name="notify_channel_summary">完了・夜間サマリー</string>
+    <string name="notify_channel_summary_desc">夜間圧縮の完了や発熱による一時停止を通知します。</string>
+    <string name="notify_title_running">AeroShrink 圧縮中</string>
+    <string name="notify_title_paused">AeroShrink 一時停止中</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s 節約</string>
+    <string name="notify_body_paused">一時停止 • %1$d / %2$d • %3$s 節約</string>
+    <string name="notify_body_preparing">スマート圧縮を準備中…</string>
+    <string name="notify_action_resume">再開</string>
+    <string name="notify_action_pause">一時停止</string>
+    <string name="notify_action_stop">停止</string>
+    <string name="notify_thermal_title">AeroShrink 温度保護</string>
+    <string name="notify_thermal_body">端末温度上昇のため安全に一時停止し進捗を保存しました。</string>
+    <string name="notify_morning_title">夜間スマート圧縮が完了しました</string>
+    <string name="notify_morning_body">%2$d 件を処理し %1$s GB を節約 — 画質を維持しています。</string>
+</resources>

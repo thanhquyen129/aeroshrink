@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink से साझा करें</string>
+    <string name="share_preset_header">प्रीसेट चुनें</string>
+    <string name="share_preset_zalo_hd">HD शार्प (डिफ़ॉल्ट)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">फ़ॉर्म / दस्तावेज़ (≤100 KB)</string>
+    <string name="share_preset_gov_200">फ़ॉर्म / दस्तावेज़ (≤200 KB)</string>
+    <string name="share_preset_custom">कस्टम लक्ष्य आकार</string>
+    <string name="share_custom_target_hint">लक्ष्य आकार</string>
+    <string name="share_error_custom_target">0 KB से बड़ा आकार दर्ज करें।</string>
+    <string name="share_strip_gps_label">GPS और कैमरा जानकारी हटाएं</string>
+    <string name="share_action_share">साझा करें</string>
+    <string name="share_action_cancel">रद्द करें</string>
+    <string name="share_progress_format">कंप्रेस हो रहा है… %1$d%%</string>
+    <string name="share_chooser_title">कंप्रेस मीडिया साझा करें</string>
+    <string name="share_error_no_content">साझा करने के लिए कोई मीडिया नहीं।</string>
+    <string name="share_error_no_output">साझा करने योग्य फ़ाइल नहीं बन सकी।</string>
+    <string name="share_error_generic">साझा करने हेतु कंप्रेशन विफल रहा।</string>
+    <string name="share_error_insufficient_storage">साझा फ़ाइलें तैयार करने हेतु जगह कम है।</string>
+    <string name="share_error_copy_failed">साझा फ़ाइल कॉपी नहीं हो सकी।</string>
+    <string name="share_error_unsupported_type">यह फ़ाइल प्रकार समर्थित नहीं है।</string>
+    <string name="share_error_mix_media">एक बार में फ़ोटो और वीडियो मिलाकर साझा नहीं कर सकते।</string>
+    <string name="share_error_one_video">एक बार में केवल एक वीडियो साझा करें।</string>
+    <string name="share_error_too_many_images">बहुत अधिक फ़ोटो (अधिकतम %1$d प्रति बार)।</string>
+    <string name="share_error_item_failed">कंप्रेशन विफल: %1$s।</string>
+    <string name="share_error_gps_failed">GPS हटाया नहीं जा सका। गोपनीयता हेतु साझा करना रोका गया।</string>
+    <string name="notify_channel_progress">कंप्रेशन प्रगति</string>
+    <string name="notify_channel_progress_desc">बैकग्राउंड कंप्रेशन के दौरान लाइव प्रगति दिखाता है।</string>
+    <string name="notify_channel_summary">सारांश और ओवरनाइट मोड</string>
+    <string name="notify_channel_summary_desc">ओवरनाइट कंप्रेशन पूरा होने या हीट पॉज़ की सूचना देता है।</string>
+    <string name="notify_title_running">AeroShrink कंप्रेस कर रहा है</string>
+    <string name="notify_title_paused">AeroShrink रुका हुआ है</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s बचाया</string>
+    <string name="notify_body_paused">रुका • %1$d / %2$d • %3$s बचाया</string>
+    <string name="notify_body_preparing">स्मार्ट कंप्रेशन तैयार हो रहा है…</string>
+    <string name="notify_action_resume">जारी रखें</string>
+    <string name="notify_action_pause">रोकें</string>
+    <string name="notify_action_stop">बंद करें</string>
+    <string name="notify_thermal_title">AeroShrink ताप सुरक्षा</string>
+    <string name="notify_thermal_body">डिवाइस गर्म हो गया। AeroShrink ने सुरक्षित रूप से रोक कर प्रगति सहेजी।</string>
+    <string name="notify_morning_title">ओवरनाइट स्मार्ट कंप्रेशन पूर्ण</string>
+    <string name="notify_morning_body">%2$d फ़ाइलों से %1$s GB जगह बचाई — गुणवत्ता सुरक्षित।</string>
+</resources>

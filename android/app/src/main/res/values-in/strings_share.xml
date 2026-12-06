@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">Bagikan dengan AeroShrink</string>
+    <string name="share_preset_header">Pilih preset</string>
+    <string name="share_preset_zalo_hd">HD Tajam (default)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Dokumen / Form (≤100 KB)</string>
+    <string name="share_preset_gov_200">Dokumen / Form (≤200 KB)</string>
+    <string name="share_preset_custom">Ukuran target khusus</string>
+    <string name="share_custom_target_hint">Ukuran target</string>
+    <string name="share_error_custom_target">Masukkan ukuran lebih dari 0 KB.</string>
+    <string name="share_strip_gps_label">Hapus GPS &amp; info kamera</string>
+    <string name="share_action_share">Bagikan</string>
+    <string name="share_action_cancel">Batal</string>
+    <string name="share_progress_format">Mengompres… %1$d%%</string>
+    <string name="share_chooser_title">Bagikan media terkompresi</string>
+    <string name="share_error_no_content">Tidak ada media untuk dibagikan.</string>
+    <string name="share_error_no_output">Tidak ada file keluaran yang dihasilkan.</string>
+    <string name="share_error_generic">Kompresi untuk berbagi gagal.</string>
+    <string name="share_error_insufficient_storage">Ruang tidak cukup untuk menyiapkan file.</string>
+    <string name="share_error_copy_failed">Gagal menyalin file yang dibagikan.</string>
+    <string name="share_error_unsupported_type">Jenis file ini tidak didukung.</string>
+    <string name="share_error_mix_media">Tidak dapat mencampur foto dan video dalam satu kiriman.</string>
+    <string name="share_error_one_video">Bagikan satu video dalam satu waktu.</string>
+    <string name="share_error_too_many_images">Terlalu banyak foto (maks. %1$d per kiriman).</string>
+    <string name="share_error_item_failed">Kompresi gagal: %1$s.</string>
+    <string name="share_error_gps_failed">Gagal menghapus GPS. Berbagi diblokir demi privasi.</string>
+    <string name="notify_channel_progress">Progres Kompresi</string>
+    <string name="notify_channel_progress_desc">Menampilkan progres saat AeroShrink mengompres di latar belakang.</string>
+    <string name="notify_channel_summary">Ringkasan &amp; Mode Semalam</string>
+    <string name="notify_channel_summary_desc">Memberi tahu saat kompresi semalam selesai atau dijeda karena panas.</string>
+    <string name="notify_title_running">AeroShrink mengompres</string>
+    <string name="notify_title_paused">AeroShrink dijeda</string>
+    <string name="notify_body_running">%1$d / %2$d • Hemat %3$s</string>
+    <string name="notify_body_paused">Dijeda • %1$d / %2$d • Hemat %3$s</string>
+    <string name="notify_body_preparing">Menyiapkan kompresi cerdas…</string>
+    <string name="notify_action_resume">Lanjut</string>
+    <string name="notify_action_pause">Jeda</string>
+    <string name="notify_action_stop">Hentikan</string>
+    <string name="notify_thermal_title">Perlindungan Panas AeroShrink</string>
+    <string name="notify_thermal_body">Perangkat hangat. AeroShrink dijeda dan progres disimpan aman.</string>
+    <string name="notify_morning_title">Kompresi Semalam Selesai</string>
+    <string name="notify_morning_body">Berhasil menghemat %1$s GB dari %2$d file — kualitas terjaga.</string>
+</resources>

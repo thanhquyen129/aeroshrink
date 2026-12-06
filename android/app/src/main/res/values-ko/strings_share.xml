@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink 공유</string>
+    <string name="share_preset_header">압축 프리셋 선택</string>
+    <string name="share_preset_zalo_hd">HD 선명 (기본)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">서류 / 증명사진 (≤100 KB)</string>
+    <string name="share_preset_gov_200">서류 / 증명사진 (≤200 KB)</string>
+    <string name="share_preset_custom">목표 용량 직접 입력</string>
+    <string name="share_custom_target_hint">목표 용량</string>
+    <string name="share_error_custom_target">0 KB보다 큰 용량을 입력하세요.</string>
+    <string name="share_strip_gps_label">GPS 위치 및 카메라 정보 삭제</string>
+    <string name="share_action_share">공유</string>
+    <string name="share_action_cancel">취소</string>
+    <string name="share_progress_format">압축 중… %1$d%%</string>
+    <string name="share_chooser_title">압축된 미디어 공유</string>
+    <string name="share_error_no_content">공유할 사진이나 동영상이 없습니다.</string>
+    <string name="share_error_no_output">공유할 파일을 생성하지 못했습니다.</string>
+    <string name="share_error_generic">공유용 압축에 실패했습니다.</string>
+    <string name="share_error_insufficient_storage">공유 파일을 준비할 공간이 부족합니다.</string>
+    <string name="share_error_copy_failed">공유 파일을 복사하지 못했습니다.</string>
+    <string name="share_error_unsupported_type">지원하지 않는 파일 형식입니다.</string>
+    <string name="share_error_mix_media">사진과 동영상을 한 번에 섞어 공유할 수 없습니다.</string>
+    <string name="share_error_one_video">동영상은 한 번에 하나씩만 공유할 수 있습니다.</string>
+    <string name="share_error_too_many_images">사진이 너무 많습니다 (1회 최대 %1$d장).</string>
+    <string name="share_error_item_failed">압축 실패: %1$s</string>
+    <string name="share_error_gps_failed">GPS 삭제에 실패하여 개인정보 보호를 위해 공유를 차단했습니다.</string>
+    <string name="notify_channel_progress">압축 진행률</string>
+    <string name="notify_channel_progress_desc">백그라운드 압축 진행 상태를 표시합니다.</string>
+    <string name="notify_channel_summary">압축 및 야간 요약</string>
+    <string name="notify_channel_summary_desc">야간 압축 완료 또는 발열 일시 중지 시 알립니다.</string>
+    <string name="notify_title_running">AeroShrink 압축 중</string>
+    <string name="notify_title_paused">AeroShrink 일시 중지됨</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s 확보</string>
+    <string name="notify_body_paused">일시 중지 • %1$d / %2$d • %3$s 확보</string>
+    <string name="notify_body_preparing">스마트 압축 준비 중…</string>
+    <string name="notify_action_resume">재개</string>
+    <string name="notify_action_pause">일시 중지</string>
+    <string name="notify_action_stop">중지</string>
+    <string name="notify_thermal_title">AeroShrink 발열 보호</string>
+    <string name="notify_thermal_body">기기 발열로 안전하게 일시 중지하고 진행 상태를 저장했습니다.</string>
+    <string name="notify_morning_title">야간 스마트 압축 완료</string>
+    <string name="notify_morning_body">%2$d개 파일에서 %1$s GB를 확보했습니다 — 화질 유지됨.</string>
+</resources>

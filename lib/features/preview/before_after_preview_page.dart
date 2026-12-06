@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/contracts/media_scanner_gateway.dart';
 import '../../core/generated/media_scanner_api.g.dart';
+import '../../l10n/aeroshrink_error_mapper.dart';
 import '../../l10n/aeroshrink_strings.dart';
 import '../bloat_radar/format_bytes.dart';
 
@@ -28,7 +29,8 @@ class BeforeAfterPreviewPage extends StatefulWidget {
 
 class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
   PreviewResult? _result;
-  String? _error;
+  String? _rawError;
+  bool _showError = false;
   bool _loading = true;
   double _split = 0.5;
   int? _beforeTextureId;
@@ -57,9 +59,13 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
       setState(() {
         _result = result;
         _loading = false;
-        if (result.status == ScanPreviewStatus.failed) {
-          _error = result.errorMessage ?? 'Preview failed';
-        }
+        final failed = result.status == ScanPreviewStatus.failed;
+        final leaked = result.errorMessage != null &&
+            result.errorMessage!.trim().isNotEmpty &&
+            result.status != ScanPreviewStatus.success &&
+            result.status != ScanPreviewStatus.skippedNoGain;
+        _showError = failed || leaked;
+        _rawError = result.errorMessage;
       });
       if (_isVideo &&
           result.status == ScanPreviewStatus.success &&
@@ -70,11 +76,13 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
           afterPath: result.afterTempPath!,
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('AeroShrink preview failed: $e\n$stack');
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _showError = true;
+        _rawError = null;
       });
     }
   }
@@ -146,8 +154,16 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Center(child: Text(_error!))
+            : _showError
+                ? Center(
+                    child: Text(
+                      AeroShrinkErrorMapper.preview(
+                        strings: s,
+                        status: _result?.status ?? ScanPreviewStatus.failed,
+                        raw: _rawError,
+                      ),
+                    ),
+                  )
                 : _buildBody(s),
       ),
     );
@@ -166,7 +182,7 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
           padding: const EdgeInsets.all(12),
           child: Chip(
             label: Text(
-              skipped ? 'skippedNoGain — $badge' : badge,
+              skipped ? s.previewBadgeSkipped(badge) : badge,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
@@ -176,10 +192,15 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               final splitX = width * _split;
-              return GestureDetector(
+              // Physical LTR so an Arabic Directionality cannot invert the drag
+              // or swap the Before / After anchors.
+              return Directionality(
+                textDirection: TextDirection.ltr,
+                child: GestureDetector(
                 onHorizontalDragUpdate: (details) {
+                  final dx = details.localPosition.dx;
                   setState(() {
-                    _split = (details.localPosition.dx / width).clamp(0.0, 1.0);
+                    _split = (dx / width).clamp(0.0, 1.0);
                   });
                 },
                 child: Stack(
@@ -213,6 +234,7 @@ class _BeforeAfterPreviewPageState extends State<BeforeAfterPreviewPage> {
                       ),
                     ),
                   ],
+                ),
                 ),
               );
             },

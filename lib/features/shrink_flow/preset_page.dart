@@ -77,10 +77,10 @@ class _PresetPageState extends State<PresetPage> {
               onExpansionChanged: (open) => setState(() => _advancedOpen = open),
               title: Text(s.advancedOptions),
               leading: const Icon(Icons.settings),
-              children: const [
+              children: [
                 ListTile(
-                  title: Text('Format / max dimension / mute / target size'),
-                  subtitle: Text('Mapped to BatchQueue HostApi fields at enqueue'),
+                  title: Text(s.advancedPlaceholderTitle),
+                  subtitle: Text(s.advancedPlaceholderSubtitle),
                 ),
               ],
             ),

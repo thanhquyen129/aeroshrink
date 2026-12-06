@@ -10,9 +10,14 @@ import 'features/batch_queue/batch_queue_repository.dart';
 import 'features/bloat_radar/bloat_radar_controller.dart';
 import 'features/monetization/billing_gateway.dart';
 import 'features/monetization/monetization_controller.dart';
+import 'l10n/locale_controller.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final localeController = LocaleController(store: const MethodChannelLocaleStore());
+  localeController.attach();
+  await localeController.loadSaved();
+
   final billing = PigeonBillingGateway();
   final monetization = MonetizationController(gateway: billing);
   final engine = PigeonMediaEngineGateway();
@@ -32,6 +37,7 @@ void main() {
   unawaited(bloatRadarController.initialize());
   runApp(
     AeroShrinkApp(
+      localeController: localeController,
       monetization: monetization,
       bloatRadarController: bloatRadarController,
       batchQueueRepository: batchQueueRepository,

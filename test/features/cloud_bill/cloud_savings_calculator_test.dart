@@ -1,4 +1,5 @@
 import 'package:aeroshrink/features/cloud_bill/cloud_savings_calculator.dart';
+import 'package:aeroshrink/l10n/aeroshrink_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -24,12 +25,12 @@ void main() {
     expect(e.isMaterial, isFalse);
     final en = CloudSavingsCalculator.formatDisplayLine(
       estimate: e,
-      isVi: false,
+      strings: const AeroShrinkStrings('en'),
       formatVnd: (v) => '$v',
     );
     final vi = CloudSavingsCalculator.formatDisplayLine(
       estimate: e,
-      isVi: true,
+      strings: const AeroShrinkStrings('vi'),
       formatVnd: (v) => '$v',
     );
     expect(en.contains('\$0–\$0'), isFalse);
@@ -45,10 +46,19 @@ void main() {
     expect(e.isMaterial, isTrue);
     final line = CloudSavingsCalculator.formatDisplayLine(
       estimate: e,
-      isVi: false,
+      strings: const AeroShrinkStrings('en'),
       formatVnd: (v) => '${v}V',
     );
     expect(line.contains('\$0–\$0'), isFalse);
     expect(line.toLowerCase(), contains('saves'));
+    expect(line.contains('VND'), isFalse);
+
+    final vi = CloudSavingsCalculator.formatDisplayLine(
+      estimate: e,
+      strings: const AeroShrinkStrings('vi'),
+      formatVnd: (v) => '${v}V',
+    );
+    expect(vi.contains('VND'), isTrue);
+    expect(vi.contains('\$'), isTrue);
   });
 }

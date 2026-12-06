@@ -366,7 +366,7 @@ void main() {
     await controller.initialize();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Select all >50 MB'));
+    await tester.tap(find.text('Select all >50MB'));
     await tester.pumpAndSettle();
     expect(controller.selectedCount, greaterThan(0));
 
@@ -406,7 +406,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('skippedNoGain'), findsOneWidget);
+    expect(find.textContaining('Already optimal'), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">Teilen mit AeroShrink</string>
+    <string name="share_preset_header">Stufe wählen</string>
+    <string name="share_preset_zalo_hd">HD Scharf (Standard)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Formular / Passbild (≤100 KB)</string>
+    <string name="share_preset_gov_200">Formular / Passbild (≤200 KB)</string>
+    <string name="share_preset_custom">Eigene Zielgröße</string>
+    <string name="share_custom_target_hint">Zielgröße</string>
+    <string name="share_error_custom_target">Bitte eine Zielgröße über 0 KB eingeben.</string>
+    <string name="share_strip_gps_label">GPS- &amp; Kameradaten entfernen</string>
+    <string name="share_action_share">Teilen</string>
+    <string name="share_action_cancel">Abbrechen</string>
+    <string name="share_progress_format">Komprimiere… %1$d%%</string>
+    <string name="share_chooser_title">Komprimierte Medien teilen</string>
+    <string name="share_error_no_content">Keine Medien zum Teilen vorhanden.</string>
+    <string name="share_error_no_output">Es wurde keine teilbare Datei erzeugt.</string>
+    <string name="share_error_generic">Komprimierung zum Teilen fehlgeschlagen.</string>
+    <string name="share_error_insufficient_storage">Zu wenig Speicher zum Vorbereiten der Dateien.</string>
+    <string name="share_error_copy_failed">Geteilte Datei konnte nicht kopiert werden.</string>
+    <string name="share_error_unsupported_type">Dateityp wird nicht unterstützt.</string>
+    <string name="share_error_mix_media">Fotos und Videos können nicht gemischt geteilt werden.</string>
+    <string name="share_error_one_video">Bitte jeweils nur ein Video teilen.</string>
+    <string name="share_error_too_many_images">Zu viele Bilder (max. %1$d pro Vorgang).</string>
+    <string name="share_error_item_failed">Komprimierung fehlgeschlagen: %1$s.</string>
+    <string name="share_error_gps_failed">GPS konnte nicht entfernt werden. Teilen zum Schutz blockiert.</string>
+    <string name="notify_channel_progress">Komprimierungsfortschritt</string>
+    <string name="notify_channel_progress_desc">Zeigt den Fortschritt während der Hintergrundkomprimierung.</string>
+    <string name="notify_channel_summary">Zusammenfassungen &amp; Nachtmodus</string>
+    <string name="notify_channel_summary_desc">Benachrichtigt nach Nacht-Komprimierung oder Hitzepause.</string>
+    <string name="notify_title_running">AeroShrink komprimiert</string>
+    <string name="notify_title_paused">AeroShrink pausiert</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s gespart</string>
+    <string name="notify_body_paused">Pausiert • %1$d / %2$d • %3$s gespart</string>
+    <string name="notify_body_preparing">Komprimierung wird vorbereitet…</string>
+    <string name="notify_action_resume">Fortsetzen</string>
+    <string name="notify_action_pause">Pause</string>
+    <string name="notify_action_stop">Stoppen</string>
+    <string name="notify_thermal_title">AeroShrink Hitzeschutz</string>
+    <string name="notify_thermal_body">Gerät ist warm. AeroShrink hat sicher pausiert und gespeichert.</string>
+    <string name="notify_morning_title">Nacht-Komprimierung abgeschlossen</string>
+    <string name="notify_morning_body">%1$s GB bei %2$d Datei(en) gespart — Qualität erhalten.</string>
+</resources>

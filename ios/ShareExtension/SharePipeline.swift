@@ -59,7 +59,7 @@ final class SharePipeline {
                 inputs: items.map(\.stagedURL),
                 stripPrivacy: stripPrivacy
             ) else {
-                return .failed("Unable to stage video handoff.")
+                return .failed(AeroShrinkL10n.string("ios.share.imageFailed"))
             }
             onProgress(1.0)
             return .handoff(token: token, sessionId: sessionId)
@@ -69,7 +69,7 @@ final class SharePipeline {
         do {
             try fileManager.createDirectory(at: outDir, withIntermediateDirectories: true)
         } catch {
-            return .failed("Unable to create share output directory.")
+            return .failed(AeroShrinkL10n.string("ios.share.imageFailed"))
         }
 
         var outputs: [URL] = []
@@ -101,15 +101,15 @@ final class SharePipeline {
                     }
                 }
             } catch {
-                return .failed(error.localizedDescription)
+                return .failed(AeroShrinkL10n.string("ios.share.imageFailed"))
             }
             guard compressOutcome.status == .success, let path = compressOutcome.outputTempPath else {
-                return .failed(compressOutcome.errorMessage ?? "Image compression failed.")
+                return .failed(AeroShrinkL10n.string("ios.share.imageFailed"))
             }
             let out = outDir.appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
             try? copyReplacing(src: URL(fileURLWithPath: path), dst: out)
             if stripPrivacy, !MetadataHandler.isImagePrivacyStripped(at: out) {
-                return .failed("Privacy strip validation failed (GPS still present).")
+                return .failed(AeroShrinkL10n.string("ios.share.gps"))
             }
             outputs.append(out)
         }

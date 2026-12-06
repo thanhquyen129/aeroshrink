@@ -1,7 +1,9 @@
 package com.tbapp.aeroshrink.share
 
 import android.content.Context
+import com.tbapp.aeroshrink.R
 import com.tbapp.aeroshrink.bridge.CompressionErrorCode
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import com.tbapp.aeroshrink.bridge.CompressionResult
 import com.tbapp.aeroshrink.bridge.CompressionStatus
 import com.tbapp.aeroshrink.bridge.MediaType
@@ -43,11 +45,11 @@ class SharePipeline(
         onProgress: (Double) -> Unit = {},
     ): SharePipelineResult = withContext(Dispatchers.IO) {
         if (stagedItems.isEmpty()) {
-            return@withContext SharePipelineResult.Error("Nothing to compress.")
+            return@withContext SharePipelineResult.Error(text(R.string.share_error_no_content))
         }
         val outDir = shareOutDirectory(sessionId)
         if (!outDir.exists() && !outDir.mkdirs()) {
-            return@withContext SharePipelineResult.Error("Unable to create share output directory.")
+            return@withContext SharePipelineResult.Error(text(R.string.share_error_generic))
         }
 
         val outputs = ArrayList<ShareOutputItem>(stagedItems.size)
@@ -96,7 +98,7 @@ class SharePipeline(
                     compressionResult = result,
                     stripPrivacyMetadata = stripPrivacyMetadata,
                 ) ?: return@withContext SharePipelineResult.Error(
-                    result.errorMessage ?: "Compression failed for ${item.displayName}.",
+                    failureMessage(item, result, stripPrivacyMetadata),
                 )
 
                 outputs.add(
@@ -111,10 +113,36 @@ class SharePipeline(
 
             deleteStagingImmediately(sessionId)
             SharePipelineResult.Success(outputs)
-        } catch (t: Throwable) {
+        } catch (_: Throwable) {
             cleanupSessionDirs(sessionId)
-            SharePipelineResult.Error(t.message ?: "Share compression failed.")
+            SharePipelineResult.Error(text(R.string.share_error_generic))
         }
+    }
+
+    private fun text(resId: Int, vararg args: Any): String {
+        val localized = AppLocaleContextWrapper.wrap(context)
+        return if (args.isEmpty()) {
+            localized.getString(resId)
+        } else {
+            localized.getString(resId, *args)
+        }
+    }
+
+    private fun failureMessage(
+        item: StagedShareItem,
+        result: CompressionResult,
+        stripPrivacyMetadata: Boolean,
+    ): String {
+        if (result.errorCode == CompressionErrorCode.INSUFFICIENT_STORAGE) {
+            return text(R.string.share_error_insufficient_storage)
+        }
+        val privacyMiss = stripPrivacyMetadata &&
+            (result.status == CompressionStatus.SUCCESS ||
+                result.status == CompressionStatus.SKIPPED_NO_GAIN)
+        if (privacyMiss) {
+            return text(R.string.share_error_gps_failed)
+        }
+        return text(R.string.share_error_item_failed, item.displayName)
     }
 
     fun cleanupSessionDirs(sessionId: String) {

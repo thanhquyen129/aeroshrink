@@ -88,7 +88,10 @@ void main() {
     await controller.initialize();
     expect(controller.isLifetimeUnlocked, isTrue);
     expect(controller.priceFromStore, isFalse);
-    expect(controller.priceLine(isVi: false), contains('pay once'));
+    expect(
+      controller.priceLine(const AeroShrinkStrings('en')),
+      contains('pay once'),
+    );
     controller.dispose();
   });
 
@@ -188,7 +191,7 @@ void main() {
     await tester.tap(find.textContaining('Next: Preset'));
     await tester.pumpAndSettle();
     expect(find.byType(PresetPage), findsOneWidget);
-    expect(find.text('Pro lock — tap to open Lifetime'), findsOneWidget);
+    expect(find.text('Pro lock — tap to unlock Lifetime'), findsOneWidget);
     await tester.tap(find.text('Overnight Smart Shrink'));
     await tester.pumpAndSettle();
     expect(find.byType(LifetimePaywallPage), findsOneWidget);
@@ -234,7 +237,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('does not download'), findsNothing);
     expect(
-      find.textContaining('There is no network wait'),
+      find.textContaining('No network wait inside the app'),
       findsOneWidget,
     );
     expect(batch.lastEnqueue, isNull);

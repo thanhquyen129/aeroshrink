@@ -108,12 +108,12 @@ class OvernightShrinkWorkerTest {
 
         // Morning summary exact commercial copy
         assertEquals(
-            "Overnight Shrink freed 1.5 GB across 42 files — quality preserved.",
-            OvernightWindowEvaluator.formatMorningSummary(1_500_000_000L, 42),
+            "Overnight Shrink freed 1.5 GB across 42 file(s) — quality preserved.",
+            OvernightWindowEvaluator.formatMorningSummary(context, 1_500_000_000L, 42),
         )
         assertEquals(
-            "Overnight Shrink freed 0.5 GB across 1 file — quality preserved.",
-            OvernightWindowEvaluator.formatMorningSummary(500_000_000L, 1),
+            "Overnight Shrink freed 0.5 GB across 1 file(s) — quality preserved.",
+            OvernightWindowEvaluator.formatMorningSummary(context, 500_000_000L, 1),
         )
     }
 

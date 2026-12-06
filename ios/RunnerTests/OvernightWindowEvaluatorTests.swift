@@ -82,13 +82,13 @@ final class OvernightWindowEvaluatorTests: XCTestCase {
             bytesSaved: 2_400_000_000,
             filesCommitted: 42
         )
-        XCTAssertEqual(msg, "Overnight Shrink freed 2.4 GB across 42 files — quality preserved.")
+        XCTAssertEqual(msg, "Overnight Shrink freed 2.4 GB across 42 file(s) — quality preserved.")
 
         let single = OvernightBackgroundTaskManager.formatMorningSummaryBody(
             bytesSaved: 500_000_000,
             filesCommitted: 1
         )
-        XCTAssertEqual(single, "Overnight Shrink freed 0.5 GB across 1 file — quality preserved.")
+        XCTAssertEqual(single, "Overnight Shrink freed 0.5 GB across 1 file(s) — quality preserved.")
     }
 
     func testEqualStartAndEndIsFull24HourWindow() {

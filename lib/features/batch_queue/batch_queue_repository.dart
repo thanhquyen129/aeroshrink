@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/contracts/batch_queue_gateway.dart';
 import '../../core/generated/batch_queue_api.g.dart';
+import '../../l10n/aeroshrink_error_mapper.dart';
+import '../../l10n/aeroshrink_strings.dart';
 
 final class BatchQueueRepository extends ChangeNotifier {
   BatchQueueRepository({
@@ -141,6 +143,22 @@ final class BatchQueueRepository extends ChangeNotifier {
   String? get trashingJobId => _trashingJobId;
   bool isJobActionInFlight(String jobId) => _inFlightJobIds.contains(jobId);
   String? get lastErrorMessage => _lastErrorMessage;
+
+  /// User-facing batch error. The diagnostic [lastErrorMessage] stays raw for logs.
+  String? localizedLastError(AeroShrinkStrings strings) {
+    final raw = _lastErrorMessage;
+    if (raw == null || raw.trim().isEmpty) return null;
+    return AeroShrinkErrorMapper.sanitize(strings, raw);
+  }
+
+  String? localizedSnapshotError(
+    AeroShrinkStrings strings,
+    BatchJobSnapshot snapshot,
+  ) {
+    final raw = snapshot.lastErrorMessage;
+    if (raw == null || raw.trim().isEmpty) return null;
+    return AeroShrinkErrorMapper.sanitize(strings, raw);
+  }
 
   void clearError() {
     if (_lastErrorMessage != null) {

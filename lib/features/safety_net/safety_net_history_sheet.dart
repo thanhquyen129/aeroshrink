@@ -45,10 +45,16 @@ class SafetyNetHistorySheet extends StatelessWidget {
                               .clamp(0, 30);
                           return ListTile(
                             title: Text(
-                              '${formatBytes(r.totalBytesSaved)} · ${r.filesCommitted} files',
+                              s.safetyRowTitle(
+                                formatBytes(r.totalBytesSaved),
+                                '${r.filesCommitted}',
+                              ),
                             ),
                             subtitle: Text(
-                              '${_statusLabel(r.trashStatus)} · ${daysLeft}d left',
+                              s.safetyRowSubtitle(
+                                _statusLabel(s, r.trashStatus),
+                                '$daysLeft',
+                              ),
                             ),
                             onTap: () async {
                               await repository.loadSafetyNetMappings(r.jobId);
@@ -80,7 +86,7 @@ class SafetyNetHistorySheet extends StatelessWidget {
                                     TextButton(
                                       onPressed: () =>
                                           Navigator.of(context).pop(),
-                                      child: const Text('OK'),
+                                      child: Text(s.close),
                                     ),
                                   ],
                                 ),
@@ -97,13 +103,13 @@ class SafetyNetHistorySheet extends StatelessWidget {
     );
   }
 
-  String _statusLabel(SafetyNetTrashStatus status) {
+  String _statusLabel(AeroShrinkStrings strings, SafetyNetTrashStatus status) {
     return switch (status) {
-      SafetyNetTrashStatus.pending => 'Pending trash',
-      SafetyNetTrashStatus.trashed => 'Trashed',
-      SafetyNetTrashStatus.partial => 'Partial',
-      SafetyNetTrashStatus.userCancelled => 'Cancelled',
-      SafetyNetTrashStatus.manualRequired => 'Manual required',
+      SafetyNetTrashStatus.pending => strings.safetyStatusPending,
+      SafetyNetTrashStatus.trashed => strings.safetyStatusTrashed,
+      SafetyNetTrashStatus.partial => strings.safetyStatusPartial,
+      SafetyNetTrashStatus.userCancelled => strings.safetyStatusCancelled,
+      SafetyNetTrashStatus.manualRequired => strings.safetyStatusManualRequired,
     };
   }
 }

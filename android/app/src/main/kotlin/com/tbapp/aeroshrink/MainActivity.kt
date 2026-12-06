@@ -17,8 +17,10 @@ import com.tbapp.aeroshrink.bridge.MediaScannerHostApi
 import com.tbapp.aeroshrink.bridge.TrashConfirmationHost
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
 import com.tbapp.aeroshrink.share.ShareTempSweeper
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : FlutterActivity(), TrashConfirmationHost {
@@ -44,6 +46,26 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
         val container = AeroShrinkEngineContainer.getInstance(applicationContext)
         container.trashHostRegistry.attach(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, LOCALE_CHANNEL).setMethodCallHandler { call, result ->
+            val prefs = applicationContext.getSharedPreferences(
+                AppLocaleContextWrapper.PREFS_NAME,
+                MODE_PRIVATE,
+            )
+            when (call.method) {
+                "getSavedLocale" -> {
+                    result.success(
+                        prefs.getString(AppLocaleContextWrapper.KEY_OVERRIDE, AppLocaleContextWrapper.SYSTEM)
+                            ?: AppLocaleContextWrapper.SYSTEM,
+                    )
+                }
+                "setSavedLocale" -> {
+                    val value = call.arguments as? String ?: AppLocaleContextWrapper.SYSTEM
+                    prefs.edit().putString(AppLocaleContextWrapper.KEY_OVERRIDE, value).apply()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         billingBridge?.dispose()
         val billing = BillingBridge(
@@ -181,5 +203,6 @@ class MainActivity : FlutterActivity(), TrashConfirmationHost {
 
     companion object {
         private const val REQUEST_CODE_OS_TRASH = 0x5A31
+        private const val LOCALE_CHANNEL = "com.tbapp.aeroshrink/locale"
     }
 }

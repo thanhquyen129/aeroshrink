@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">AeroShrink ile Paylaş</string>
+    <string name="share_preset_header">Bir seviye seçin</string>
+    <string name="share_preset_zalo_hd">HD Net (varsayılan)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 MB)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 MB)</string>
+    <string name="share_preset_gov_100">Belge / Form (≤100 KB)</string>
+    <string name="share_preset_gov_200">Belge / Form (≤200 KB)</string>
+    <string name="share_preset_custom">Özel hedef boyut</string>
+    <string name="share_custom_target_hint">Hedef boyut</string>
+    <string name="share_error_custom_target">0 KB\'den büyük bir boyut girin.</string>
+    <string name="share_strip_gps_label">GPS ve kamera bilgilerini sil</string>
+    <string name="share_action_share">Paylaş</string>
+    <string name="share_action_cancel">İptal</string>
+    <string name="share_progress_format">Sıkıştırılıyor… %%%1$d</string>
+    <string name="share_chooser_title">Sıkıştırılmış medyayı paylaş</string>
+    <string name="share_error_no_content">Paylaşılacak medya yok.</string>
+    <string name="share_error_no_output">Paylaşılabilir dosya oluşturulamadı.</string>
+    <string name="share_error_generic">Paylaşım için sıkıştırma başarısız.</string>
+    <string name="share_error_insufficient_storage">Paylaşılacak dosyalar için alan yetersiz.</string>
+    <string name="share_error_copy_failed">Paylaşılan dosya kopyalanamadı.</string>
+    <string name="share_error_unsupported_type">Bu dosya türü desteklenmiyor.</string>
+    <string name="share_error_mix_media">Aynı paylaşımda fotoğraf ve video karıştırılamaz.</string>
+    <string name="share_error_one_video">Tek seferde yalnızca bir video paylaşın.</string>
+    <string name="share_error_too_many_images">Çok fazla fotoğraf (en fazla %1$d adet).</string>
+    <string name="share_error_item_failed">Sıkıştırma başarısız: %1$s.</string>
+    <string name="share_error_gps_failed">GPS silinemedi. Gizlilik için paylaşım engellendi.</string>
+    <string name="notify_channel_progress">Sıkıştırma İlerlemesi</string>
+    <string name="notify_channel_progress_desc">Arka planda sıkıştırma yapılırken canlı ilerlemeyi gösterir.</string>
+    <string name="notify_channel_summary">Özetler ve Gece Modu</string>
+    <string name="notify_channel_summary_desc">Gece sıkıştırması bittiğinde veya ısı nedeniyle duraklatıldığında bildirir.</string>
+    <string name="notify_title_running">AeroShrink sıkıştırıyor</string>
+    <string name="notify_title_paused">AeroShrink duraklatıldı</string>
+    <string name="notify_body_running">%1$d / %2$d • %3$s kazanıldı</string>
+    <string name="notify_body_paused">Duraklatıldı • %1$d / %2$d • %3$s kazanıldı</string>
+    <string name="notify_body_preparing">Akıllı sıkıştırma hazırlanıyor…</string>
+    <string name="notify_action_resume">Devam et</string>
+    <string name="notify_action_pause">Duraklat</string>
+    <string name="notify_action_stop">Durdur</string>
+    <string name="notify_thermal_title">AeroShrink Isı Koruması</string>
+    <string name="notify_thermal_body">Cihaz ısındı. AeroShrink duraklattı ve ilerlemeyi güvenle kaydetti.</string>
+    <string name="notify_morning_title">Gece Akıllı Sıkıştırma Tamamlandı</string>
+    <string name="notify_morning_body">%2$d dosyadan %1$s GB alan kazanıldı — kalite korundu.</string>
+</resources>

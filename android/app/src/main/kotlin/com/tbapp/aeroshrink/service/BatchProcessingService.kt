@@ -15,7 +15,9 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.tbapp.aeroshrink.R
 import com.tbapp.aeroshrink.bridge.BatchJobSnapshot
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import com.tbapp.aeroshrink.bridge.BatchJobStatus
 import com.tbapp.aeroshrink.bridge.BatchJobTrigger
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
@@ -36,6 +38,10 @@ import java.util.Locale
  * `onTimeout` graceful suspension without incrementing poison-pill `attempt_count`.
  */
 class BatchProcessingService : Service() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleContextWrapper.wrap(newBase))
+    }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile
@@ -75,7 +81,11 @@ class BatchProcessingService : Service() {
                 if (!jobId.isNullOrBlank()) {
                     val container = AeroShrinkEngineContainer.getInstance(applicationContext)
                     serviceScope.launch {
-                        container.batchQueueCoordinator.pauseJob(jobId, "Paused from notification.")
+                        container.batchQueueCoordinator.pauseJob(
+                            jobId,
+                            AppLocaleContextWrapper.wrap(this@BatchProcessingService)
+                                .getString(R.string.notify_title_paused),
+                        )
                     }
                 }
             }
@@ -197,28 +207,43 @@ class BatchProcessingService : Service() {
         fun ensureNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val localized = AppLocaleContextWrapper.wrap(context)
 
-            if (manager.getNotificationChannel(CHANNEL_BATCH_PROGRESS) == null) {
+            val progressName = localized.getString(R.string.notify_channel_progress)
+            val progressDesc = localized.getString(R.string.notify_channel_progress_desc)
+            val existingProgress = manager.getNotificationChannel(CHANNEL_BATCH_PROGRESS)
+            if (existingProgress == null) {
                 val progressChannel = NotificationChannel(
                     CHANNEL_BATCH_PROGRESS,
-                    "Batch Compression Progress",
+                    progressName,
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Shows live progress while AeroShrink compresses media in the background."
+                    description = progressDesc
                     setShowBadge(false)
                 }
                 manager.createNotificationChannel(progressChannel)
+            } else {
+                existingProgress.name = progressName
+                existingProgress.description = progressDesc
+                manager.createNotificationChannel(existingProgress)
             }
 
-            if (manager.getNotificationChannel(CHANNEL_BATCH_SUMMARY) == null) {
+            val summaryName = localized.getString(R.string.notify_channel_summary)
+            val summaryDesc = localized.getString(R.string.notify_channel_summary_desc)
+            val existingSummary = manager.getNotificationChannel(CHANNEL_BATCH_SUMMARY)
+            if (existingSummary == null) {
                 val summaryChannel = NotificationChannel(
                     CHANNEL_BATCH_SUMMARY,
-                    "Compression & Overnight Summaries",
+                    summaryName,
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "Notifies when Overnight Smart Shrink completes or pauses for thermal protection."
+                    description = summaryDesc
                 }
                 manager.createNotificationChannel(summaryChannel)
+            } else {
+                existingSummary.name = summaryName
+                existingSummary.description = summaryDesc
+                manager.createNotificationChannel(existingSummary)
             }
         }
 
@@ -231,19 +256,34 @@ class BatchProcessingService : Service() {
             isPaused: Boolean,
         ): Notification {
             ensureNotificationChannels(context)
+            val localized = AppLocaleContextWrapper.wrap(context)
             val savedLabel = formatBytesCompact(bytesSaved)
             val contentText = if (totalCount > 0L) {
                 if (isPaused) {
-                    "Paused • $doneCount / $totalCount • Freed $savedLabel"
+                    localized.getString(
+                        R.string.notify_body_paused,
+                        doneCount.toInt(),
+                        totalCount.toInt(),
+                        savedLabel,
+                    )
                 } else {
-                    "$doneCount / $totalCount • Freed $savedLabel"
+                    localized.getString(
+                        R.string.notify_body_running,
+                        doneCount.toInt(),
+                        totalCount.toInt(),
+                        savedLabel,
+                    )
                 }
             } else {
-                "Preparing smart compression..."
+                localized.getString(R.string.notify_body_preparing)
             }
 
             val toggleAction = if (isPaused) ACTION_RESUME_JOB else ACTION_PAUSE_JOB
-            val toggleLabel = if (isPaused) "Resume" else "Pause"
+            val toggleLabel = if (isPaused) {
+                localized.getString(R.string.notify_action_resume)
+            } else {
+                localized.getString(R.string.notify_action_pause)
+            }
 
             val togglePendingIntent = PendingIntent.getService(
                 context,
@@ -277,7 +317,11 @@ class BatchProcessingService : Service() {
 
             val builder = NotificationCompat.Builder(context, CHANNEL_BATCH_PROGRESS)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle(if (isPaused) "AeroShrink Paused" else "AeroShrink Compressing")
+                .setContentTitle(
+                    localized.getString(
+                        if (isPaused) R.string.notify_title_paused else R.string.notify_title_running,
+                    ),
+                )
                 .setContentText(contentText)
                 .setOngoing(!isPaused)
                 .setOnlyAlertOnce(true)
@@ -289,7 +333,7 @@ class BatchProcessingService : Service() {
                     totalCount <= 0L,
                 )
                 .addAction(0, toggleLabel, togglePendingIntent)
-                .addAction(0, "Stop", stopPendingIntent)
+                .addAction(0, localized.getString(R.string.notify_action_stop), stopPendingIntent)
 
             if (contentIntent != null) {
                 builder.setContentIntent(contentIntent)
@@ -297,14 +341,19 @@ class BatchProcessingService : Service() {
             return builder.build()
         }
 
-        fun postThermalPausedNotification(context: Context, reason: String) {
+        fun postThermalPausedNotification(
+            context: Context,
+            @Suppress("UNUSED_PARAMETER") reason: String,
+        ) {
             ensureNotificationChannels(context)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val localized = AppLocaleContextWrapper.wrap(context)
+            val body = localized.getString(R.string.notify_thermal_body)
             val notification = NotificationCompat.Builder(context, CHANNEL_BATCH_SUMMARY)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle("AeroShrink Thermal Protection")
-                .setContentText("AeroShrink paused due to device heat — progress saved safely.")
-                .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+                .setContentTitle(localized.getString(R.string.notify_thermal_title))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .build()
             runCatching { manager.notify(NOTIFICATION_ID_THERMAL, notification) }
@@ -317,7 +366,12 @@ class BatchProcessingService : Service() {
         ) {
             ensureNotificationChannels(context)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            val summaryText = OvernightWindowEvaluator.formatMorningSummary(bytesSaved, filesCommitted)
+            val localized = AppLocaleContextWrapper.wrap(context)
+            val summaryText = OvernightWindowEvaluator.formatMorningSummary(
+                context,
+                bytesSaved,
+                filesCommitted,
+            )
             val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             val contentIntent = launchIntent?.let {
                 PendingIntent.getActivity(
@@ -329,7 +383,7 @@ class BatchProcessingService : Service() {
             }
             val builder = NotificationCompat.Builder(context, CHANNEL_BATCH_SUMMARY)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("Overnight Smart Shrink Complete")
+                .setContentTitle(localized.getString(R.string.notify_morning_title))
                 .setContentText(summaryText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(summaryText))
                 .setAutoCancel(true)

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_custom_target_unit" translatable="false">KB</string>
+    <string name="share_sheet_title">Поделиться через AeroShrink</string>
+    <string name="share_preset_header">Выберите режим</string>
+    <string name="share_preset_zalo_hd">HD Чётко (по умолч.)</string>
+    <string name="share_preset_whatsapp">WhatsApp (≤16 МБ)</string>
+    <string name="share_preset_messenger_gmail">Messenger / Gmail (≤25 МБ)</string>
+    <string name="share_preset_gov_100">Документ (≤100 КБ)</string>
+    <string name="share_preset_gov_200">Документ (≤200 КБ)</string>
+    <string name="share_preset_custom">Свой размер</string>
+    <string name="share_custom_target_hint">Целевой размер</string>
+    <string name="share_error_custom_target">Введите размер больше 0 КБ.</string>
+    <string name="share_strip_gps_label">Удалить GPS и данные камеры</string>
+    <string name="share_action_share">Поделиться</string>
+    <string name="share_action_cancel">Отмена</string>
+    <string name="share_progress_format">Сжатие… %1$d%%</string>
+    <string name="share_chooser_title">Отправить сжатый файл</string>
+    <string name="share_error_no_content">Нет файлов для отправки.</string>
+    <string name="share_error_no_output">Не удалось создать файл для отправки.</string>
+    <string name="share_error_generic">Ошибка сжатия для отправки.</string>
+    <string name="share_error_insufficient_storage">Недостаточно места для подготовки файлов.</string>
+    <string name="share_error_copy_failed">Не удалось скопировать файл.</string>
+    <string name="share_error_unsupported_type">Этот тип файла не поддерживается.</string>
+    <string name="share_error_mix_media">Нельзя смешивать фото и видео в одной отправке.</string>
+    <string name="share_error_one_video">Отправляйте по одному видео за раз.</string>
+    <string name="share_error_too_many_images">Слишком много фото (макс. %1$d за раз).</string>
+    <string name="share_error_item_failed">Ошибка сжатия: %1$s.</string>
+    <string name="share_error_gps_failed">Не удалось удалить GPS. Отправка заблокирована.</string>
+    <string name="notify_channel_progress">Прогресс сжатия</string>
+    <string name="notify_channel_progress_desc">Показывает прогресс фонового сжатия AeroShrink.</string>
+    <string name="notify_channel_summary">Итоги и ночной режим</string>
+    <string name="notify_channel_summary_desc">Уведомляет о завершении ночного сжатия или паузе из-за нагрева.</string>
+    <string name="notify_title_running">AeroShrink сжимает</string>
+    <string name="notify_title_paused">AeroShrink на паузе</string>
+    <string name="notify_body_running">%1$d / %2$d • Освобождено %3$s</string>
+    <string name="notify_body_paused">Пауза • %1$d / %2$d • Освобождено %3$s</string>
+    <string name="notify_body_preparing">Подготовка к сжатию…</string>
+    <string name="notify_action_resume">Продолжить</string>
+    <string name="notify_action_pause">Пауза</string>
+    <string name="notify_action_stop">Стоп</string>
+    <string name="notify_thermal_title">Защита от перегрева AeroShrink</string>
+    <string name="notify_thermal_body">Устройство нагрелось. Сжатие приостановлено, прогресс сохранён.</string>
+    <string name="notify_morning_title">Ночное сжатие завершено</string>
+    <string name="notify_morning_body">Освобождено %1$s ГБ на %2$d файлах — качество сохранено.</string>
+</resources>

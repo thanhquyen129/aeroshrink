@@ -52,6 +52,24 @@ import UIKit
       BillingHostApiSetup.setUp(binaryMessenger: messenger, api: billing)
       billingBridge = billing
 
+      let localeChannel = FlutterMethodChannel(
+        name: "com.tbapp.aeroshrink/locale",
+        binaryMessenger: messenger
+      )
+      localeChannel.setMethodCallHandler { call, result in
+        let defaults = UserDefaults(suiteName: "group.com.tbapp.aeroshrink")
+        switch call.method {
+        case "getSavedLocale":
+          result(defaults?.string(forKey: "app_locale_override") ?? "system")
+        case "setSavedLocale":
+          let value = call.arguments as? String ?? "system"
+          defaults?.set(value, forKey: "app_locale_override")
+          result(nil)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+
       bridgeBinaryMessenger = messenger
     }
 

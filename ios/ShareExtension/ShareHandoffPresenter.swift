@@ -22,17 +22,13 @@ enum ShareHandoffPresenter {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         let title = UILabel()
-        title.text = "Open AeroShrink to finish"
+        title.text = AeroShrinkL10n.string("ios.handoff.title")
         title.font = .preferredFont(forTextStyle: .headline)
         title.textAlignment = .center
         title.numberOfLines = 0
 
         let body = UILabel()
-        body.text = """
-        This 4K / large video needs the main app (under 90 MB RAM in Share Extension).
-        Tap Open AeroShrink, then share from the in-app sheet.
-        Handoff ID: \(token)
-        """
+        body.text = AeroShrinkL10n.string("ios.handoff.body", token)
         body.font = .preferredFont(forTextStyle: .subheadline)
         body.textColor = .secondaryLabel
         body.textAlignment = .center

@@ -3,10 +3,12 @@ package com.tbapp.aeroshrink.share
 import android.app.Activity
 import android.content.ClipData
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import androidx.core.content.FileProvider
 import com.tbapp.aeroshrink.R
 import com.tbapp.aeroshrink.engine.common.AeroShrinkEngineContainer
@@ -23,6 +25,10 @@ import java.util.UUID
  * Transparent share entry point — never bootstraps Flutter.
  */
 class ShareCompressActivity : Activity(), ShareBottomSheetController.Listener {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleContextWrapper.wrap(newBase))
+    }
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var sheetController: ShareBottomSheetController? = null
@@ -113,8 +119,8 @@ class ShareCompressActivity : Activity(), ShareBottomSheetController.Listener {
             } catch (ce: CancellationException) {
                 SharePipeline(applicationContext).cleanupSessionDirs(sessionId)
                 finish()
-            } catch (t: Throwable) {
-                sheetController?.showError(t.message ?: getString(R.string.share_error_generic))
+            } catch (_: Throwable) {
+                sheetController?.showError(getString(R.string.share_error_generic))
             }
         }
     }

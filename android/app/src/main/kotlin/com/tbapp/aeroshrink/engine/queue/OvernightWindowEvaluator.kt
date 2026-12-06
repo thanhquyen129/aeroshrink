@@ -3,6 +3,9 @@ package com.tbapp.aeroshrink.engine.queue
 import com.tbapp.aeroshrink.bridge.OvernightScheduleConfig
 import java.time.Instant
 import java.time.LocalTime
+import android.content.Context
+import com.tbapp.aeroshrink.R
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -85,14 +88,18 @@ object OvernightWindowEvaluator {
      * Formats the morning notification summary string.
      */
     fun formatMorningSummary(
+        context: Context,
         bytesSaved: Long,
         filesCommitted: Int,
     ): String {
         val safeBytes = bytesSaved.coerceAtLeast(0L)
         val gb = safeBytes.toDouble() / 1_000_000_000.0
         val formattedGb = String.format(Locale.US, "%.1f", gb)
-        val fileLabel = if (filesCommitted == 1) "1 file" else "$filesCommitted files"
-        return "Overnight Shrink freed $formattedGb GB across $fileLabel — quality preserved."
+        return AppLocaleContextWrapper.wrap(context).getString(
+            R.string.notify_morning_body,
+            formattedGb,
+            filesCommitted,
+        )
     }
 
     private fun normalizedMinutes(hour: Long, minute: Long): Int {

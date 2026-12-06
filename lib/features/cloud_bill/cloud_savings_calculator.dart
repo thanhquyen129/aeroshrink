@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../l10n/aeroshrink_strings.dart';
+
 /// 100% offline Cloud Bill Killer math (iCloud / Google One public tier estimates).
 class CloudSavingsEstimate {
   const CloudSavingsEstimate({
@@ -72,27 +74,22 @@ class CloudSavingsCalculator {
   }
 
   /// Honest completion copy — never prints `~$0–$0` for tiny savings.
+  /// Vietnamese receives VND and USD. Every other locale receives USD only.
   static String formatDisplayLine({
     required CloudSavingsEstimate estimate,
-    required bool isVi,
+    required AeroShrinkStrings strings,
     required String Function(int) formatVnd,
   }) {
-    if (estimate.bytesSaved <= 0) {
-      return isVi
-          ? 'Chưa có ước tính hóa đơn cloud cho lần rút gọn này.'
-          : 'No cloud-bill estimate for this shrink yet.';
-    }
-    if (!estimate.isMaterial) {
-      return isVi
-          ? 'Tiết kiệm nhỏ hơn 50 MB — ước tính hóa đơn cloud dưới \$0.01/năm (iCloud / Google One).'
-          : 'Under 50 MB saved — cloud bill estimate under \$0.01/yr (iCloud / Google One).';
-    }
+    if (estimate.bytesSaved <= 0) return strings.cloudNone;
+    if (!estimate.isMaterial) return strings.cloudUnder50;
     final vnd =
         '${formatVnd(estimate.annualVndLow)}–${formatVnd(estimate.annualVndHigh)} VND';
-    final usd = '${_formatUsd(estimate.annualUsdLow)}–${_formatUsd(estimate.annualUsdHigh)}';
-    return isVi
-        ? 'Tiết kiệm ~$vnd / ~$usd mỗi năm trên iCloud / Google One'
-        : 'Saves ~$vnd / ~$usd/yr on iCloud / Google One';
+    final usd =
+        '${_formatUsd(estimate.annualUsdLow)}–${_formatUsd(estimate.annualUsdHigh)}';
+    return strings.applyAmountTemplate(
+      'cloudMaterial',
+      strings.cloudMoneyClause(vnd: vnd, usd: usd),
+    );
   }
 
   static String _formatUsd(double value) {

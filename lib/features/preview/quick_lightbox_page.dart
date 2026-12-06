@@ -28,7 +28,7 @@ class QuickLightboxPage extends StatefulWidget {
 class _QuickLightboxPageState extends State<QuickLightboxPage> {
   Uint8List? _previewBytes;
   bool _loading = true;
-  String? _error;
+  String? _errorKey;
 
   BloatRadarController get c => widget.controller;
 
@@ -69,14 +69,15 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
         _previewBytes = bytes;
         _loading = false;
         if (bytes == null) {
-          _error = 'Preview unavailable';
+          _errorKey = 'previewUnavailable';
         }
       });
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('AeroShrink lightbox failed: $e\n$stack');
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _errorKey = 'previewFailed';
       });
     }
   }
@@ -110,10 +111,10 @@ class _QuickLightboxPageState extends State<QuickLightboxPage> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null
+                : _errorKey != null
                     ? Center(
                         child: Text(
-                          _error!,
+                          s.text(_errorKey!),
                           style: const TextStyle(color: Colors.white70),
                         ),
                       )

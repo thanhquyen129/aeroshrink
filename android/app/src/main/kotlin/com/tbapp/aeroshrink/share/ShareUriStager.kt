@@ -5,8 +5,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import com.tbapp.aeroshrink.R
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.queue.AndroidGalleryCommitter
+import com.tbapp.aeroshrink.locale.AppLocaleContextWrapper
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -33,16 +35,20 @@ class ShareUriStager(
     private val storageGuard: StorageGuard,
     private val cacheDir: File,
 ) {
+    private fun text(resId: Int): String {
+        return AppLocaleContextWrapper.wrap(context).getString(resId)
+    }
+
     fun stageUris(sessionId: String, uris: List<Uri>): ShareStageResult {
         if (uris.isEmpty()) {
-            return ShareStageResult.Error("No shareable content was provided.")
+            return ShareStageResult.Error(text(R.string.share_error_no_content))
         }
         val stagingDir = sessionDirectory(sessionId)
         try {
             val inferred = uris.map { uri -> inferMimeAndSize(uri) }
             val videoCount = inferred.count { it.isVideo }
             val imageCount = inferred.count { !it.isVideo }
-            validateBatchCounts(imageCount, videoCount)?.let { message ->
+            validateBatchCounts(context, imageCount, videoCount)?.let { message ->
                 return ShareStageResult.Error(message)
             }
 
@@ -50,12 +56,12 @@ class ShareUriStager(
             if (totalDeclared > 0L) {
                 val check = storageGuard.checkPreflight(totalDeclared)
                 if (!check.hasEnoughSpace) {
-                    return ShareStageResult.Error("Insufficient storage to stage shared media.")
+                    return ShareStageResult.Error(text(R.string.share_error_insufficient_storage))
                 }
             }
 
             if (!stagingDir.exists() && !stagingDir.mkdirs()) {
-                return ShareStageResult.Error("Unable to create share staging directory.")
+                return ShareStageResult.Error(text(R.string.share_error_generic))
             }
 
             val staged = ArrayList<StagedShareItem>(uris.size)
@@ -66,7 +72,7 @@ class ShareUriStager(
                 val dest = File(stagingDir, "${index}_$sessionId.$ext")
                 val copied = copyUriToFile(uri, dest)
                 if (copied <= 0L) {
-                    return ShareStageResult.Error("Failed to copy shared file: ${meta.displayName}")
+                    return ShareStageResult.Error(text(R.string.share_error_copy_failed))
                 }
                 totalCopied += copied
                 staged.add(
@@ -83,18 +89,27 @@ class ShareUriStager(
             val postCopyCheck = storageGuard.checkPreflight(totalCopied)
             if (!postCopyCheck.hasEnoughSpace) {
                 stagingDir.deleteRecursively()
-                return ShareStageResult.Error("Insufficient storage after staging shared media.")
+                return ShareStageResult.Error(text(R.string.share_error_insufficient_storage))
             }
             return ShareStageResult.Success(staged, totalCopied)
-        } catch (sec: SecurityException) {
+        } catch (_: SecurityException) {
             stagingDir.deleteRecursively()
-            return ShareStageResult.Error(sec.message ?: "Permission denied reading shared content.")
-        } catch (ioe: java.io.IOException) {
+            return ShareStageResult.Error(text(R.string.share_error_generic))
+        } catch (_: java.io.IOException) {
             stagingDir.deleteRecursively()
-            return ShareStageResult.Error(ioe.message ?: "I/O error while staging shared content.")
+            return ShareStageResult.Error(text(R.string.share_error_generic))
         } catch (iae: IllegalArgumentException) {
             stagingDir.deleteRecursively()
-            return ShareStageResult.Error(iae.message ?: "Invalid shared content.")
+            val unsupported = iae.message?.contains("Unsupported MIME") == true
+            return ShareStageResult.Error(
+                text(
+                    if (unsupported) {
+                        R.string.share_error_unsupported_type
+                    } else {
+                        R.string.share_error_generic
+                    },
+                ),
+            )
         }
     }
 
@@ -184,15 +199,19 @@ class ShareUriStager(
          * Decision E: <= 10 images OR 1 video; never mix.
          * @return error message, or null when the batch is allowed.
          */
-        fun validateBatchCounts(imageCount: Int, videoCount: Int): String? {
+        fun validateBatchCounts(context: Context, imageCount: Int, videoCount: Int): String? {
+            val localized = AppLocaleContextWrapper.wrap(context)
             if (videoCount > 0 && imageCount > 0) {
-                return "Cannot mix images and video in one share session."
+                return localized.getString(R.string.share_error_mix_media)
             }
             if (videoCount > MAX_SHARE_VIDEOS) {
-                return "Share one video at a time (no mixed batches)."
+                return localized.getString(R.string.share_error_one_video)
             }
             if (imageCount > MAX_SHARE_IMAGES) {
-                return "Too many images (max $MAX_SHARE_IMAGES per share)."
+                return localized.getString(
+                    R.string.share_error_too_many_images,
+                    MAX_SHARE_IMAGES,
+                )
             }
             return null
         }
