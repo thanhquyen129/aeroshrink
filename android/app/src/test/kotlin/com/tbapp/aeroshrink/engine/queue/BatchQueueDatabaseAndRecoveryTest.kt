@@ -464,6 +464,35 @@ class BatchQueueDatabaseAndRecoveryTest {
         assertNull(database.getJobSnapshot("job_second"))
     }
 
+    @Test
+    fun itemFailureIsVisibleOnTheJobSnapshot() {
+        val source = "content://media/external/video/media/1118"
+        val message =
+            "Caller must hold ACCESS_MEDIA_LOCATION permission to access original"
+        database.insertBatchJob(enqueue("job_fail", "item_fail", source), nowMs = 1L)
+        database.markItemFailed(
+            jobId = "job_fail",
+            itemId = "item_fail",
+            errorCode = BatchErrorCode.UNKNOWN,
+            errorMessage = message,
+            incrementAttempt = false,
+        )
+        assertEquals(message, database.getJobSnapshot("job_fail")!!.lastErrorMessage)
+    }
+
+    @Test
+    fun missingMediaLocationIsDeniedOriginalAccess() {
+        assertTrue(
+            isOriginalMediaAccessDenied(
+                UnsupportedOperationException(
+                    "Caller must hold ACCESS_MEDIA_LOCATION permission to access original",
+                ),
+            ),
+        )
+        assertTrue(isOriginalMediaAccessDenied(SecurityException("Permission denied")))
+        assertFalse(isOriginalMediaAccessDenied(IllegalStateException("encoder failed")))
+    }
+
     private fun enqueue(jobId: String, itemId: String, sourceUri: String) = EnqueueBatchRequest(
         jobId = jobId,
         trigger = BatchJobTrigger.MANUAL,

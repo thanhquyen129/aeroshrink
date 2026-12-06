@@ -176,7 +176,11 @@ class AeroShrinkErrorMapper {
       return 'errGalleryCommitFailed';
     }
     if (lower.contains('insufficient storage')) return 'errInsufficientStorage';
-    if (lower.contains('permission denied')) return 'errPermissionDenied';
+    if (lower.contains('permission denied') ||
+        lower.contains('access_media_location') ||
+        lower.contains('access original')) {
+      return 'errPermissionDenied';
+    }
     if (lower.contains('hardware video encoder') ||
         lower.contains('hardwareencoderbusy')) {
       return 'errEncoderBusy';

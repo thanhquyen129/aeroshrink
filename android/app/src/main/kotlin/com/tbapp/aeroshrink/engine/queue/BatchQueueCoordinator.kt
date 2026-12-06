@@ -39,10 +39,22 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * True when MediaStore refused the location-original stream. The platform uses
+ * [UnsupportedOperationException], not [SecurityException], for a missing
+ * `ACCESS_MEDIA_LOCATION` grant.
+ */
+internal fun isOriginalMediaAccessDenied(error: Throwable): Boolean {
+    if (error is SecurityException || error is UnsupportedOperationException) return true
+    val message = error.message?.lowercase() ?: return false
+    return message.contains("access_media_location") || message.contains("access original")
+}
 
 interface BatchQueueObserver {
     fun onJobSnapshotUpdated(snapshot: BatchJobSnapshot) {}
@@ -184,12 +196,7 @@ class AndroidBatchInputSourceResolver(
         }
 
         return try {
-            val inputStream = try {
-                resolver.openInputStream(uriForRead)
-            } catch (_: SecurityException) {
-                // Fallback if ACCESS_MEDIA_LOCATION is not granted.
-                resolver.openInputStream(targetUri)
-            } ?: run {
+            val inputStream = openContentStream(uriForRead, targetUri) ?: run {
                 runCatching { stagedFile.delete() }
                 return InputResolutionOutcome.Failed(
                     BatchErrorCode.PERMISSION_DENIED,
@@ -229,6 +236,23 @@ class AndroidBatchInputSourceResolver(
                 t.message ?: "Failed to stage content URI.",
             )
         }
+    }
+
+    /**
+     * Opens [preferred], which may be [MediaStore.setRequireOriginal]. Android throws
+     * [UnsupportedOperationException] (not [SecurityException]) when
+     * `ACCESS_MEDIA_LOCATION` is not granted. Library mode then reads the standard
+     * MediaStore stream so the shrink still runs.
+     */
+    private fun openContentStream(preferred: Uri, plain: Uri): InputStream? {
+        if (preferred != plain) {
+            try {
+                return resolver.openInputStream(preferred)
+            } catch (error: Throwable) {
+                if (!isOriginalMediaAccessDenied(error)) throw error
+            }
+        }
+        return resolver.openInputStream(plain)
     }
 
     private fun resolveContentUriSize(uri: Uri, fallbackSize: Long): Long {

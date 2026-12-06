@@ -52,4 +52,18 @@ void main() {
       expect(strings.errGalleryCommitFailed, isNot(strings.errGeneric));
     }
   });
+
+  test('missing ACCESS_MEDIA_LOCATION is not swallowed as errGeneric', () {
+    const raw = 'java.lang.UnsupportedOperationException: '
+        'Caller must hold ACCESS_MEDIA_LOCATION permission to access original';
+    const strings = AeroShrinkStrings('vi');
+    expect(
+      AeroShrinkErrorMapper.faultKeyForThrown(raw),
+      'errPermissionDenied',
+    );
+    expect(
+      AeroShrinkErrorMapper.sanitize(strings, raw),
+      isNot(strings.errGeneric),
+    );
+  });
 }

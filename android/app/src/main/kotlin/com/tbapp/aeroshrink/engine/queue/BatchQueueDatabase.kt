@@ -517,6 +517,13 @@ class BatchQueueDatabase(
             put("updated_at_ms", nowMs)
         }
         db.update("batch_items", values, "item_id = ?", arrayOf(itemId))
+        if (!effectiveMessage.isNullOrBlank()) {
+            val jobValues = ContentValues().apply {
+                put("last_error_message", effectiveMessage)
+                put("updated_at_ms", nowMs)
+            }
+            db.update("batch_jobs", jobValues, "job_id = ?", arrayOf(jobId))
+        }
         upsertSafetyNetHistoryLocked(db, jobId, nowMs)
         touchJobUpdatedAtLocked(db, jobId, nowMs)
     }
