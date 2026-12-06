@@ -572,6 +572,41 @@ data class BedsideModeStatus (
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
+data class GalleryUriProbe (
+  /** Echo of the URI the caller asked about. Not rewritten to a canonical form. */
+  val uri: String,
+  val exists: Boolean,
+  val sizeBytes: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): GalleryUriProbe {
+      val uri = pigeonVar_list[0] as String
+      val exists = pigeonVar_list[1] as Boolean
+      val sizeBytes = pigeonVar_list[2] as Long
+      return GalleryUriProbe(uri, exists, sizeBytes)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      uri,
+      exists,
+      sizeBytes,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is GalleryUriProbe) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return BatchQueueApiPigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class TrashOriginalsResult (
   val jobId: String,
   val status: TrashOutcomeStatus,
@@ -826,15 +861,20 @@ private open class BatchQueueApiPigeonCodec : StandardMessageCodec() {
       }
       145.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          TrashOriginalsResult.fromList(it)
+          GalleryUriProbe.fromList(it)
         }
       }
       146.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          SafetyNetRecord.fromList(it)
+          TrashOriginalsResult.fromList(it)
         }
       }
       147.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          SafetyNetRecord.fromList(it)
+        }
+      }
+      148.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
           SafetyNetItemMapping.fromList(it)
         }
@@ -908,16 +948,20 @@ private open class BatchQueueApiPigeonCodec : StandardMessageCodec() {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is TrashOriginalsResult -> {
+      is GalleryUriProbe -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is SafetyNetRecord -> {
+      is TrashOriginalsResult -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is SafetyNetItemMapping -> {
+      is SafetyNetRecord -> {
         stream.write(147)
+        writeValue(stream, value.toList())
+      }
+      is SafetyNetItemMapping -> {
+        stream.write(148)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -936,8 +980,21 @@ interface BatchQueueHostApi {
   fun resumeJob(jobId: String, callback: (Result<Unit>) -> Unit)
   fun cancelJob(jobId: String, callback: (Result<Unit>) -> Unit)
   fun recoverAndResumeInterruptedJobs(callback: (Result<List<BatchJobSnapshot>>) -> Unit)
-  /** Explicit user-confirmed OS Trash request. Never invoked automatically. */
+  /**
+   * Explicit user-confirmed OS Trash request for every pending original in the job.
+   * Never invoked automatically.
+   */
   fun requestTrashOriginals(jobId: String, callback: (Result<TrashOriginalsResult>) -> Unit)
+  /**
+   * Live library probe. [exists] is false when the asset is missing, trashed,
+   * or empty. [sizeBytes] is 0 when the size cannot be proven.
+   */
+  fun probeGalleryUris(uris: List<String>, callback: (Result<List<GalleryUriProbe>>) -> Unit)
+  /**
+   * OS Trash for the selected original URIs of one job. Siblings not listed
+   * stay pending. Never deletes silently.
+   */
+  fun requestTrashUris(jobId: String, originalUris: List<String>, callback: (Result<TrashOriginalsResult>) -> Unit)
   fun listSafetyNetHistory(limit: Long, callback: (Result<List<SafetyNetRecord>>) -> Unit)
   fun listSafetyNetMappings(jobId: String, callback: (Result<List<SafetyNetItemMapping>>) -> Unit)
   fun configureOvernightShrink(config: OvernightScheduleConfig, callback: (Result<Unit>) -> Unit)
@@ -1118,6 +1175,47 @@ interface BatchQueueHostApi {
             val args = message as List<Any?>
             val jobIdArg = args[0] as String
             api.requestTrashOriginals(jobIdArg) { result: Result<TrashOriginalsResult> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(BatchQueueApiPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(BatchQueueApiPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.probeGalleryUris$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urisArg = args[0] as List<String>
+            api.probeGalleryUris(urisArg) { result: Result<List<GalleryUriProbe>> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(BatchQueueApiPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(BatchQueueApiPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.requestTrashUris$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val jobIdArg = args[0] as String
+            val originalUrisArg = args[1] as List<String>
+            api.requestTrashUris(jobIdArg, originalUrisArg) { result: Result<TrashOriginalsResult> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(BatchQueueApiPigeonUtils.wrapError(error))

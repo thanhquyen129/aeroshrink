@@ -201,5 +201,17 @@
   "themeToDay": "Beralih ke mode siang",
   "themeToNight": "Beralih ke mode malam",
   "themeSwitchedDay": "Mode siang aktif",
-  "themeSwitchedNight": "Mode malam aktif"
+  "themeSwitchedNight": "Mode malam aktif",
+  "itemQueuedProgress": "(menunggu…)",
+  "historyPendingLine": "{count} file selesai — File asli menunggu dibersihkan",
+  "historyStatusRunning": "Sedang mengompres",
+  "historyStatusAwaiting": "Menunggu hapus file asli",
+  "historyStatusTrashed": "Dipindahkan ke sampah",
+  "historyEmpty": "Belum ada sesi kompresi.",
+  "historyTrashJobCta": "Pindahkan file asli ke sampah",
+  "scanOriginalsCta": "Pindai file asli yang tersisa",
+  "scanFoundSummary": "Ditemukan {count} file asli — Bebaskan {size} sekarang",
+  "scanTrashCta": "Pindahkan {count} file asli ke sampah ({size})",
+  "scanEmpty": "Tidak ada file asli tersisa — Pustaka Anda sudah rapi.",
+  "scanSelectAll": "Pilih semua"
 }

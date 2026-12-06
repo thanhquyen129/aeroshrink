@@ -201,5 +201,17 @@
   "themeToDay": "Przełącz na tryb dzienny",
   "themeToNight": "Przełącz na tryb nocny",
   "themeSwitchedDay": "Włączono tryb dzienny",
-  "themeSwitchedNight": "Włączono tryb nocny"
+  "themeSwitchedNight": "Włączono tryb nocny",
+  "itemQueuedProgress": "(oczekuje…)",
+  "historyPendingLine": "Gotowe pliki: {count} — Oryginały czekają na sprzątanie",
+  "historyStatusRunning": "Kompresja",
+  "historyStatusAwaiting": "Oryginały do usunięcia",
+  "historyStatusTrashed": "Przeniesiono do kosza",
+  "historyEmpty": "Nie ma jeszcze sesji kompresji.",
+  "historyTrashJobCta": "Przenieś oryginały do kosza",
+  "scanOriginalsCta": "Szukaj nieusuniętych oryginałów",
+  "scanFoundSummary": "Znaleziono oryginały: {count} — Zwolnij {size}",
+  "scanTrashCta": "Przenieś oryginały ({count}) do kosza ({size})",
+  "scanEmpty": "Brak oryginałów do usunięcia — Biblioteka jest już uporządkowana.",
+  "scanSelectAll": "Zaznacz wszystko"
 }

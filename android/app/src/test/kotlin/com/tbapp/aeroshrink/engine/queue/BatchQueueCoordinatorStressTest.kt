@@ -557,6 +557,9 @@ class BatchQueueCoordinatorStressTest {
             dateModifiedSec: Long,
         ): Uri = Uri.parse("content://media/external/images/media/${nextId++}")
         override fun existsInGallery(uriString: String): Boolean = uriString in committed
+
+        override fun visibleByteCount(uriString: String): Long =
+            if (uriString in committed) 1L else 0L
         override fun normalizeToMediaStoreUri(uriString: String, mediaTypeHint: BatchMediaType?): Uri? = null
         override fun createTrashIntentSender(mediaUris: List<Uri>): IntentSender = error("unused")
     }

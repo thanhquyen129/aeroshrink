@@ -201,5 +201,17 @@
   "themeToDay": "낮 모드로 전환",
   "themeToNight": "밤 모드로 전환",
   "themeSwitchedDay": "낮 모드입니다",
-  "themeSwitchedNight": "밤 모드입니다"
+  "themeSwitchedNight": "밤 모드입니다",
+  "itemQueuedProgress": "(대기 중…)",
+  "historyPendingLine": "{count}개 압축 완료 — 원본 정리 대기",
+  "historyStatusRunning": "압축 중",
+  "historyStatusAwaiting": "원본 삭제 대기",
+  "historyStatusTrashed": "휴지통으로 이동됨",
+  "historyEmpty": "아직 압축 기록이 없습니다.",
+  "historyTrashJobCta": "원본을 휴지통으로 이동",
+  "scanOriginalsCta": "삭제되지 않은 원본 찾기",
+  "scanFoundSummary": "삭제되지 않은 원본 {count}개 — 지금 {size} 확보",
+  "scanTrashCta": "원본 {count}개를 휴지통으로 ({size})",
+  "scanEmpty": "삭제되지 않은 원본이 없습니다 — 보관함이 이미 깔끔합니다.",
+  "scanSelectAll": "모두 선택"
 }

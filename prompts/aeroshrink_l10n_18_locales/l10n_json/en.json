@@ -201,5 +201,17 @@
   "themeToDay": "Switch to day mode",
   "themeToNight": "Switch to night mode",
   "themeSwitchedDay": "Day mode is on",
-  "themeSwitchedNight": "Night mode is on"
+  "themeSwitchedNight": "Night mode is on",
+  "itemQueuedProgress": "(waiting…)",
+  "historyPendingLine": "{count} files finished — Originals are waiting to be cleaned up",
+  "historyStatusRunning": "Shrinking",
+  "historyStatusAwaiting": "Waiting to remove originals",
+  "historyStatusTrashed": "Moved to Trash",
+  "historyEmpty": "No shrink sessions yet.",
+  "historyTrashJobCta": "Move originals to Trash",
+  "scanOriginalsCta": "Scan originals still kept",
+  "scanFoundSummary": "Found {count} originals still kept — Free {size} now",
+  "scanTrashCta": "Move {count} originals to Trash ({size})",
+  "scanEmpty": "No originals left to remove — Your library is already tidy!",
+  "scanSelectAll": "Select all"
 }

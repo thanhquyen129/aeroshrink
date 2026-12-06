@@ -201,5 +201,17 @@
   "themeToDay": "สลับเป็นโหมดกลางวัน",
   "themeToNight": "สลับเป็นโหมดกลางคืน",
   "themeSwitchedDay": "เปิดโหมดกลางวันแล้ว",
-  "themeSwitchedNight": "เปิดโหมดกลางคืนแล้ว"
+  "themeSwitchedNight": "เปิดโหมดกลางคืนแล้ว",
+  "itemQueuedProgress": "(กำลังรอ…)",
+  "historyPendingLine": "บีบอัดเสร็จ {count} ไฟล์ — รอเก็บไฟล์ต้นฉบับ",
+  "historyStatusRunning": "กำลังบีบอัด",
+  "historyStatusAwaiting": "รอการลบไฟล์ต้นฉบับ",
+  "historyStatusTrashed": "ย้ายไปถังขยะแล้ว",
+  "historyEmpty": "ยังไม่มีประวัติการบีบอัด",
+  "historyTrashJobCta": "ย้ายไฟล์ต้นฉบับไปถังขยะ",
+  "scanOriginalsCta": "ค้นหาไฟล์ต้นฉบับที่ยังไม่ลบ",
+  "scanFoundSummary": "พบไฟล์ต้นฉบับ {count} ไฟล์ — คืนพื้นที่ {size} ทันที",
+  "scanTrashCta": "ย้ายไฟล์ต้นฉบับ {count} ไฟล์ไปถังขยะ ({size})",
+  "scanEmpty": "ไม่มีไฟล์ต้นฉบับค้างอยู่ — คลังของคุณเรียบร้อยแล้ว",
+  "scanSelectAll": "เลือกทั้งหมด"
 }

@@ -201,5 +201,17 @@
   "themeToDay": "التبديل إلى وضع النهار",
   "themeToNight": "التبديل إلى وضع الليل",
   "themeSwitchedDay": "وضع النهار مفعّل",
-  "themeSwitchedNight": "وضع الليل مفعّل"
+  "themeSwitchedNight": "وضع الليل مفعّل",
+  "itemQueuedProgress": "(قيد الانتظار…)",
+  "historyPendingLine": "اكتمل ضغط {count} ملفات — بانتظار تنظيف النسخ الأصلية",
+  "historyStatusRunning": "جارٍ الضغط",
+  "historyStatusAwaiting": "بانتظار حذف النسخ الأصلية",
+  "historyStatusTrashed": "نُقلت إلى سلة المهملات",
+  "historyEmpty": "لا توجد جلسات ضغط بعد.",
+  "historyTrashJobCta": "نقل النسخ الأصلية إلى السلة",
+  "scanOriginalsCta": "البحث عن النسخ الأصلية المتبقية",
+  "scanFoundSummary": "تم العثور على {count} نسخة أصلية — حرّر {size} الآن",
+  "scanTrashCta": "نقل {count} نسخة أصلية إلى السلة ({size})",
+  "scanEmpty": "لا توجد نسخ أصلية متبقية — مكتبتك مرتبة بالفعل.",
+  "scanSelectAll": "تحديد الكل"
 }

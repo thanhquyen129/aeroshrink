@@ -275,6 +275,19 @@ class BedsideModeStatus {
   final String? stopReason;
 }
 
+class GalleryUriProbe {
+  GalleryUriProbe({
+    required this.uri,
+    required this.exists,
+    required this.sizeBytes,
+  });
+
+  /// Echo of the URI the caller asked about. Not rewritten to a canonical form.
+  final String uri;
+  final bool exists;
+  final int sizeBytes;
+}
+
 class TrashOriginalsResult {
   TrashOriginalsResult({
     required this.jobId,
@@ -383,9 +396,20 @@ abstract class BatchQueueHostApi {
   @async
   List<BatchJobSnapshot> recoverAndResumeInterruptedJobs();
 
-  /// Explicit user-confirmed OS Trash request. Never invoked automatically.
+  /// Explicit user-confirmed OS Trash request for every pending original in the job.
+  /// Never invoked automatically.
   @async
   TrashOriginalsResult requestTrashOriginals(String jobId);
+
+  /// Live library probe. [exists] is false when the asset is missing, trashed,
+  /// or empty. [sizeBytes] is 0 when the size cannot be proven.
+  @async
+  List<GalleryUriProbe> probeGalleryUris(List<String> uris);
+
+  /// OS Trash for the selected original URIs of one job. Siblings not listed
+  /// stay pending. Never deletes silently.
+  @async
+  TrashOriginalsResult requestTrashUris(String jobId, List<String> originalUris);
 
   @async
   List<SafetyNetRecord> listSafetyNetHistory(int limit);

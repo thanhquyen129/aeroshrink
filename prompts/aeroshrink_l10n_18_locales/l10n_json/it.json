@@ -201,5 +201,17 @@
   "themeToDay": "Passa alla modalità giorno",
   "themeToNight": "Passa alla modalità notte",
   "themeSwitchedDay": "Modalità giorno attiva",
-  "themeSwitchedNight": "Modalità notte attiva"
+  "themeSwitchedNight": "Modalità notte attiva",
+  "itemQueuedProgress": "(in attesa…)",
+  "historyPendingLine": "{count} file pronti — Originali in attesa di pulizia",
+  "historyStatusRunning": "Compressione",
+  "historyStatusAwaiting": "Originali da rimuovere",
+  "historyStatusTrashed": "Spostati nel cestino",
+  "historyEmpty": "Nessuna sessione di compressione.",
+  "historyTrashJobCta": "Sposta gli originali nel cestino",
+  "scanOriginalsCta": "Cerca originali non rimossi",
+  "scanFoundSummary": "Trovati {count} originali — Libera subito {size}",
+  "scanTrashCta": "Sposta {count} originali nel cestino ({size})",
+  "scanEmpty": "Nessun originale da rimuovere — La libreria è già in ordine.",
+  "scanSelectAll": "Seleziona tutto"
 }

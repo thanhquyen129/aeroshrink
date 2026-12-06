@@ -201,5 +201,17 @@
   "themeToDay": "切換到日間模式",
   "themeToNight": "切換到夜間模式",
   "themeSwitchedDay": "已開啟日間模式",
-  "themeSwitchedNight": "已開啟夜間模式"
+  "themeSwitchedNight": "已開啟夜間模式",
+  "itemQueuedProgress": "(排隊中…)",
+  "historyPendingLine": "已壓縮 {count} 個檔案 — 等待清理原檔",
+  "historyStatusRunning": "正在壓縮",
+  "historyStatusAwaiting": "等待刪除原檔",
+  "historyStatusTrashed": "已移入垃圾桶",
+  "historyEmpty": "還沒有壓縮紀錄。",
+  "historyTrashJobCta": "將原檔移入垃圾桶",
+  "scanOriginalsCta": "掃描未刪除的原檔",
+  "scanFoundSummary": "找到 {count} 個未刪除原檔 — 立即釋出 {size}",
+  "scanTrashCta": "將 {count} 個原檔移入垃圾桶（{size}）",
+  "scanEmpty": "沒有未刪除的原檔 — 你的圖庫已經很整潔！",
+  "scanSelectAll": "全選"
 }

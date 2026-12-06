@@ -683,6 +683,58 @@ class BedsideModeStatus {
 ;
 }
 
+class GalleryUriProbe {
+  GalleryUriProbe({
+    required this.uri,
+    required this.exists,
+    required this.sizeBytes,
+  });
+
+  /// Echo of the URI the caller asked about. Not rewritten to a canonical form.
+  String uri;
+
+  bool exists;
+
+  int sizeBytes;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      uri,
+      exists,
+      sizeBytes,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static GalleryUriProbe decode(Object result) {
+    result as List<Object?>;
+    return GalleryUriProbe(
+      uri: result[0]! as String,
+      exists: result[1]! as bool,
+      sizeBytes: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! GalleryUriProbe || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(encode(), other.encode());
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => Object.hashAll(_toList())
+;
+}
+
 class TrashOriginalsResult {
   TrashOriginalsResult({
     required this.jobId,
@@ -1007,14 +1059,17 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is BedsideModeStatus) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is TrashOriginalsResult) {
+    }    else if (value is GalleryUriProbe) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    }    else if (value is SafetyNetRecord) {
+    }    else if (value is TrashOriginalsResult) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    }    else if (value is SafetyNetItemMapping) {
+    }    else if (value is SafetyNetRecord) {
       buffer.putUint8(147);
+      writeValue(buffer, value.encode());
+    }    else if (value is SafetyNetItemMapping) {
+      buffer.putUint8(148);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1067,10 +1122,12 @@ class _PigeonCodec extends StandardMessageCodec {
       case 144: 
         return BedsideModeStatus.decode(readValue(buffer)!);
       case 145: 
-        return TrashOriginalsResult.decode(readValue(buffer)!);
+        return GalleryUriProbe.decode(readValue(buffer)!);
       case 146: 
-        return SafetyNetRecord.decode(readValue(buffer)!);
+        return TrashOriginalsResult.decode(readValue(buffer)!);
       case 147: 
+        return SafetyNetRecord.decode(readValue(buffer)!);
+      case 148: 
         return SafetyNetItemMapping.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1295,7 +1352,8 @@ class BatchQueueHostApi {
     }
   }
 
-  /// Explicit user-confirmed OS Trash request. Never invoked automatically.
+  /// Explicit user-confirmed OS Trash request for every pending original in the job.
+  /// Never invoked automatically.
   Future<TrashOriginalsResult> requestTrashOriginals(String jobId) async {
     final String pigeonVar_channelName = 'dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.requestTrashOriginals$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1304,6 +1362,66 @@ class BatchQueueHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[jobId]);
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as TrashOriginalsResult?)!;
+    }
+  }
+
+  /// Live library probe. [exists] is false when the asset is missing, trashed,
+  /// or empty. [sizeBytes] is 0 when the size cannot be proven.
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async {
+    final String pigeonVar_channelName = 'dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.probeGalleryUris$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[uris]);
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as List<Object?>?)!.cast<GalleryUriProbe>();
+    }
+  }
+
+  /// OS Trash for the selected original URIs of one job. Siblings not listed
+  /// stay pending. Never deletes silently.
+  Future<TrashOriginalsResult> requestTrashUris(String jobId, List<String> originalUris) async {
+    final String pigeonVar_channelName = 'dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.requestTrashUris$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[jobId, originalUris]);
     final List<Object?>? pigeonVar_replyList =
         await pigeonVar_sendFuture as List<Object?>?;
     if (pigeonVar_replyList == null) {

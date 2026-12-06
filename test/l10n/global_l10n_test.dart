@@ -18,14 +18,14 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_billing_gateway.dart';
 
 void main() {
-  test('18 locales ship 203 non-empty keys with matching placeholders', () {
+  test('18 locales ship 215 non-empty keys with matching placeholders', () {
     expect(AeroShrinkL10nData.orderedTags, hasLength(18));
-    expect(AeroShrinkL10nData.keys, hasLength(203));
+    expect(AeroShrinkL10nData.keys, hasLength(215));
     final english = AeroShrinkL10nData.table('en');
     final placeholder = RegExp(r'\{([A-Za-z][A-Za-z0-9]*)\}');
     for (final tag in AeroShrinkL10nData.orderedTags) {
       final table = AeroShrinkL10nData.table(tag);
-      expect(table.length, 203, reason: tag);
+      expect(table.length, 215, reason: tag);
       for (final key in AeroShrinkL10nData.keys) {
         final value = table[key];
         expect(value, isNotNull, reason: '$tag.$key');
@@ -333,6 +333,18 @@ class _FakeBatchGateway implements BatchQueueGateway {
 
   @override
   Future<TrashOriginalsResult> requestTrashOriginals(String jobId) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async =>
+      const [];
+
+  @override
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) async {
     throw UnimplementedError();
   }
 

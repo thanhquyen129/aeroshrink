@@ -201,5 +201,17 @@
   "themeToDay": "昼モードに切り替え",
   "themeToNight": "夜モードに切り替え",
   "themeSwitchedDay": "昼モードです",
-  "themeSwitchedNight": "夜モードです"
+  "themeSwitchedNight": "夜モードです",
+  "itemQueuedProgress": "(待機中…)",
+  "historyPendingLine": "{count} 件の圧縮が完了 — 元ファイルの整理待ち",
+  "historyStatusRunning": "圧縮中",
+  "historyStatusAwaiting": "元ファイルの削除待ち",
+  "historyStatusTrashed": "ゴミ箱へ移動済み",
+  "historyEmpty": "圧縮履歴はまだありません。",
+  "historyTrashJobCta": "元ファイルをゴミ箱へ",
+  "scanOriginalsCta": "未削除の元ファイルを探す",
+  "scanFoundSummary": "未削除の元ファイル {count} 件 — 今すぐ {size} を解放",
+  "scanTrashCta": "元ファイル {count} 件をゴミ箱へ（{size}）",
+  "scanEmpty": "未削除の元ファイルはありません — ライブラリは整頓済みです。",
+  "scanSelectAll": "すべて選択"
 }

@@ -201,5 +201,17 @@
   "themeToDay": "Chuyển sang chế độ ban ngày",
   "themeToNight": "Chuyển sang chế độ ban đêm",
   "themeSwitchedDay": "Đang dùng chế độ ban ngày",
-  "themeSwitchedNight": "Đang dùng chế độ ban đêm"
+  "themeSwitchedNight": "Đang dùng chế độ ban đêm",
+  "itemQueuedProgress": "(đang chờ...)",
+  "historyPendingLine": "Có {count} file đã nén xong — Chờ dọn bản gốc",
+  "historyStatusRunning": "Đang nén",
+  "historyStatusAwaiting": "Chờ xóa bản gốc",
+  "historyStatusTrashed": "Đã chuyển vào Thùng rác",
+  "historyEmpty": "Chưa có lần nén nào.",
+  "historyTrashJobCta": "Chuyển bản gốc vào Thùng rác",
+  "scanOriginalsCta": "Quét bản gốc chưa xóa",
+  "scanFoundSummary": "Tìm thấy {count} bản gốc chưa xóa — Giải phóng ngay {size}",
+  "scanTrashCta": "Chuyển {count} bản gốc vào Thùng rác ({size})",
+  "scanEmpty": "Không có bản gốc nào chưa xóa — Thư viện của bạn đã gọn gàng!",
+  "scanSelectAll": "Chọn tất cả"
 }

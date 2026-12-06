@@ -201,5 +201,17 @@
   "themeToDay": "Cambiar al modo día",
   "themeToNight": "Cambiar al modo noche",
   "themeSwitchedDay": "Modo día activado",
-  "themeSwitchedNight": "Modo noche activado"
+  "themeSwitchedNight": "Modo noche activado",
+  "itemQueuedProgress": "(en espera…)",
+  "historyPendingLine": "{count} archivos listos — Falta limpiar los originales",
+  "historyStatusRunning": "Comprimiendo",
+  "historyStatusAwaiting": "Falta borrar originales",
+  "historyStatusTrashed": "Movidos a la papelera",
+  "historyEmpty": "Aún no hay sesiones de compresión.",
+  "historyTrashJobCta": "Mover originales a la papelera",
+  "scanOriginalsCta": "Buscar originales sin borrar",
+  "scanFoundSummary": "Hay {count} originales sin borrar — Libera {size} ahora",
+  "scanTrashCta": "Mover {count} originales a la papelera ({size})",
+  "scanEmpty": "No quedan originales por borrar — Tu biblioteca ya está ordenada.",
+  "scanSelectAll": "Seleccionar todo"
 }

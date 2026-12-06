@@ -289,6 +289,18 @@ final class FakeBatchQueueGateway implements BatchQueueGateway {
   }
 
   @override
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async =>
+      const [];
+
+  @override
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) {
+    return requestTrashOriginals(jobId);
+  }
+
+  @override
   Future<List<SafetyNetRecord>> listSafetyNetHistory(int limit) async {
     return safetyNetHistory.take(limit).toList();
   }

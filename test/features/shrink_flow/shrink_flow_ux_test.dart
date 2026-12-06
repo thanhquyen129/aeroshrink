@@ -142,7 +142,7 @@ void main() {
     tester,
   ) async {
     final harness = await _openCompletion(tester);
-    expect(harness.controller.selectedCount, 1);
+    expect(harness.controller.selectedCount, 0);
 
     harness.batch.trashStatus = TrashOutcomeStatus.userCancelled;
     await tester.tap(find.byKey(const Key('completion-trash')));
@@ -800,6 +800,18 @@ class _Batch implements BatchQueueGateway {
       bytesMarkedForTrash: 90000,
       trashExpiresAtEpochMs: 0,
     );
+  }
+
+  @override
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async =>
+      const [];
+
+  @override
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) {
+    return requestTrashOriginals(jobId);
   }
 
   @override

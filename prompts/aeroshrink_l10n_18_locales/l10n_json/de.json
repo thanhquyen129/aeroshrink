@@ -201,5 +201,17 @@
   "themeToDay": "Zum Tagmodus wechseln",
   "themeToNight": "Zum Nachtmodus wechseln",
   "themeSwitchedDay": "Tagmodus ist an",
-  "themeSwitchedNight": "Nachtmodus ist an"
+  "themeSwitchedNight": "Nachtmodus ist an",
+  "itemQueuedProgress": "(wartet…)",
+  "historyPendingLine": "{count} Dateien fertig — Originale warten aufs Aufräumen",
+  "historyStatusRunning": "Wird komprimiert",
+  "historyStatusAwaiting": "Originale noch entfernen",
+  "historyStatusTrashed": "In den Papierkorb verschoben",
+  "historyEmpty": "Noch keine Komprimierung.",
+  "historyTrashJobCta": "Originale in den Papierkorb",
+  "scanOriginalsCta": "Verbliebene Originale suchen",
+  "scanFoundSummary": "{count} Originale noch da — Jetzt {size} freigeben",
+  "scanTrashCta": "{count} Originale in den Papierkorb ({size})",
+  "scanEmpty": "Keine Originale mehr übrig — Ihre Bibliothek ist aufgeräumt.",
+  "scanSelectAll": "Alle auswählen"
 }

@@ -201,5 +201,17 @@
   "themeToDay": "Переключить на дневной режим",
   "themeToNight": "Переключить на ночной режим",
   "themeSwitchedDay": "Включён дневной режим",
-  "themeSwitchedNight": "Включён ночной режим"
+  "themeSwitchedNight": "Включён ночной режим",
+  "itemQueuedProgress": "(ожидание…)",
+  "historyPendingLine": "Готово файлов: {count} — Оригиналы ждут очистки",
+  "historyStatusRunning": "Сжатие",
+  "historyStatusAwaiting": "Нужно убрать оригиналы",
+  "historyStatusTrashed": "Перемещено в корзину",
+  "historyEmpty": "Сеансов сжатия пока нет.",
+  "historyTrashJobCta": "Переместить оригиналы в корзину",
+  "scanOriginalsCta": "Найти неудалённые оригиналы",
+  "scanFoundSummary": "Найдено оригиналов: {count} — Освободить {size}",
+  "scanTrashCta": "В корзину: {count} оригиналов ({size})",
+  "scanEmpty": "Неудалённых оригиналов нет — Библиотека уже в порядке.",
+  "scanSelectAll": "Выбрать все"
 }

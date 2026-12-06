@@ -17,6 +17,8 @@ import 'bloat_sort.dart';
 import 'radar_view_store.dart';
 import 'scan_batch_mapper.dart';
 
+enum GalleryBatchLock { none, queued, running }
+
 enum BloatRadarPhase {
   checkingPermission,
   needPermission,
@@ -256,20 +258,30 @@ class BloatRadarController extends ChangeNotifier {
     return _phase == BloatRadarPhase.shrinking;
   }
 
-  /// Percent for a gallery asset in the active batch, or null when it is idle.
+  /// Percent for a file that is actively encoding. Queued files return null.
   int? compressingPercentFor(String assetId) {
-    if (_trackedJobId == null || _cancelRequested) return null;
+    if (batchLockFor(assetId) != GalleryBatchLock.running) return null;
     final itemId = _itemIdForAsset(assetId);
     if (itemId == null) return null;
-    final status = _itemStatus[itemId];
-    if (status != null && _isTerminalItem(status)) return null;
-    final running = status == BatchItemStatus.running;
-    final isCurrent = _currentItemId == itemId;
-    if (!running && !isCurrent) return null;
-    if (status == BatchItemStatus.queued && !isCurrent) return null;
     final fraction = (_itemFraction[itemId] ?? 0).clamp(0.0, 1.0);
     return (fraction * 100).round().clamp(0, 100);
   }
+
+  /// Files in the active batch cannot be selected again until they finish.
+  GalleryBatchLock batchLockFor(String assetId) {
+    if (_trackedJobId == null || _cancelRequested) return GalleryBatchLock.none;
+    final itemId = _itemIdForAsset(assetId);
+    if (itemId == null) return GalleryBatchLock.none;
+    final status = _itemStatus[itemId];
+    if (status == BatchItemStatus.running) return GalleryBatchLock.running;
+    if (status == null || status == BatchItemStatus.queued) {
+      return GalleryBatchLock.queued;
+    }
+    return GalleryBatchLock.none;
+  }
+
+  bool isSelectionLocked(String assetId) =>
+      batchLockFor(assetId) != GalleryBatchLock.none;
 
   List<ScoredMediaItem> get visibleItems {
     final bucketed = _scoreCalculator.bucket(_scored, _activeBucket);
@@ -439,6 +451,7 @@ class BloatRadarController extends ChangeNotifier {
   }
 
   void toggleSelection(String assetId) {
+    if (isSelectionLocked(assetId)) return;
     if (_selectedIds.contains(assetId)) {
       _selectedIds.remove(assetId);
     } else {
@@ -450,6 +463,7 @@ class BloatRadarController extends ChangeNotifier {
   void selectRange(Iterable<String> assetIds, {required bool selected}) {
     for (final id in assetIds) {
       if (selected) {
+        if (isSelectionLocked(id)) continue;
         _selectedIds.add(id);
       } else {
         _selectedIds.remove(id);
@@ -470,6 +484,7 @@ class BloatRadarController extends ChangeNotifier {
       return BulkSelectionResult.lifetimeRequired;
     }
     for (final item in matches) {
+      if (isSelectionLocked(item.assetId)) continue;
       _selectedIds.add(item.assetId);
     }
     _safeNotify();
@@ -710,6 +725,7 @@ class BloatRadarController extends ChangeNotifier {
       if (assetId != null) _assetIdBySourceUri[item.sourceUri] = assetId;
     }
     _currentItemId = items.isEmpty ? null : items.first.itemId;
+    _selectedIds.removeWhere(isSelectionLocked);
     _activeJob = null;
     _enqueueFinished = false;
     _cancelRequested = false;
@@ -875,6 +891,7 @@ class BloatRadarController extends ChangeNotifier {
           snapshot.status == BatchJobStatus.thermalPaused) {
         _userPaused = true;
       }
+      _selectedIds.removeWhere(isSelectionLocked);
       _safeNotify();
     } catch (error, stack) {
       debugPrint('AeroShrink adopt job failed: $error\n$stack');
@@ -948,6 +965,7 @@ class BloatRadarController extends ChangeNotifier {
     final terminal = _isTerminalItem(event.status);
     _itemFraction[event.itemId] = terminal ? 1 : fraction;
     if (!terminal) _currentItemId = event.itemId;
+    _selectedIds.removeWhere(isSelectionLocked);
     _safeNotify();
   }
 
@@ -981,6 +999,16 @@ class BloatRadarController extends ChangeNotifier {
       if (entry.value == assetId) return entry.key;
     }
     return null;
+  }
+
+  String? assetIdForSource(String sourceUri) => _assetIdForSource(sourceUri);
+
+  /// Attaches a batch that is still running when the user opens it from history.
+  Future<void> adoptLiveJobIfIdle(BatchJobSnapshot snapshot) async {
+    if (!_isLiveBatchStatus(snapshot.status)) return;
+    if (_trackedJobId == snapshot.jobId) return;
+    if (_trackedJobId != null) return;
+    await _adoptRecoveredJob(snapshot);
   }
 
   String? _assetIdForSource(String sourceUri) {

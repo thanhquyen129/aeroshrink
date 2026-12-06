@@ -601,6 +601,40 @@ struct BedsideModeStatus: Hashable {
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
+struct GalleryUriProbe: Hashable {
+  /// Echo of the URI the caller asked about. Not rewritten to a canonical form.
+  var uri: String
+  var exists: Bool
+  var sizeBytes: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> GalleryUriProbe? {
+    let uri = pigeonVar_list[0] as! String
+    let exists = pigeonVar_list[1] as! Bool
+    let sizeBytes = pigeonVar_list[2] as! Int64
+
+    return GalleryUriProbe(
+      uri: uri,
+      exists: exists,
+      sizeBytes: sizeBytes
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      uri,
+      exists,
+      sizeBytes,
+    ]
+  }
+  static func == (lhs: GalleryUriProbe, rhs: GalleryUriProbe) -> Bool {
+    return deepEqualsBatchQueueApi(lhs.toList(), rhs.toList())  }
+  func hash(into hasher: inout Hasher) {
+    deepHashBatchQueueApi(value: toList(), hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
 struct TrashOriginalsResult: Hashable {
   var jobId: String
   var status: TrashOutcomeStatus
@@ -867,10 +901,12 @@ private class BatchQueueApiPigeonCodecReader: FlutterStandardReader {
     case 144:
       return BedsideModeStatus.fromList(self.readValue() as! [Any?])
     case 145:
-      return TrashOriginalsResult.fromList(self.readValue() as! [Any?])
+      return GalleryUriProbe.fromList(self.readValue() as! [Any?])
     case 146:
-      return SafetyNetRecord.fromList(self.readValue() as! [Any?])
+      return TrashOriginalsResult.fromList(self.readValue() as! [Any?])
     case 147:
+      return SafetyNetRecord.fromList(self.readValue() as! [Any?])
+    case 148:
       return SafetyNetItemMapping.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -928,14 +964,17 @@ private class BatchQueueApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? BedsideModeStatus {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? TrashOriginalsResult {
+    } else if let value = value as? GalleryUriProbe {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? SafetyNetRecord {
+    } else if let value = value as? TrashOriginalsResult {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? SafetyNetItemMapping {
+    } else if let value = value as? SafetyNetRecord {
       super.writeByte(147)
+      super.writeValue(value.toList())
+    } else if let value = value as? SafetyNetItemMapping {
+      super.writeByte(148)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -968,8 +1007,15 @@ protocol BatchQueueHostApi {
   func resumeJob(jobId: String, completion: @escaping (Result<Void, Error>) -> Void)
   func cancelJob(jobId: String, completion: @escaping (Result<Void, Error>) -> Void)
   func recoverAndResumeInterruptedJobs(completion: @escaping (Result<[BatchJobSnapshot], Error>) -> Void)
-  /// Explicit user-confirmed OS Trash request. Never invoked automatically.
+  /// Explicit user-confirmed OS Trash request for every pending original in the job.
+  /// Never invoked automatically.
   func requestTrashOriginals(jobId: String, completion: @escaping (Result<TrashOriginalsResult, Error>) -> Void)
+  /// Live library probe. [exists] is false when the asset is missing, trashed,
+  /// or empty. [sizeBytes] is 0 when the size cannot be proven.
+  func probeGalleryUris(uris: [String], completion: @escaping (Result<[GalleryUriProbe], Error>) -> Void)
+  /// OS Trash for the selected original URIs of one job. Siblings not listed
+  /// stay pending. Never deletes silently.
+  func requestTrashUris(jobId: String, originalUris: [String], completion: @escaping (Result<TrashOriginalsResult, Error>) -> Void)
   func listSafetyNetHistory(limit: Int64, completion: @escaping (Result<[SafetyNetRecord], Error>) -> Void)
   func listSafetyNetMappings(jobId: String, completion: @escaping (Result<[SafetyNetItemMapping], Error>) -> Void)
   func configureOvernightShrink(config: OvernightScheduleConfig, completion: @escaping (Result<Void, Error>) -> Void)
@@ -1120,7 +1166,8 @@ class BatchQueueHostApiSetup {
     } else {
       recoverAndResumeInterruptedJobsChannel.setMessageHandler(nil)
     }
-    /// Explicit user-confirmed OS Trash request. Never invoked automatically.
+    /// Explicit user-confirmed OS Trash request for every pending original in the job.
+    /// Never invoked automatically.
     let requestTrashOriginalsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.requestTrashOriginals\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       requestTrashOriginalsChannel.setMessageHandler { message, reply in
@@ -1137,6 +1184,45 @@ class BatchQueueHostApiSetup {
       }
     } else {
       requestTrashOriginalsChannel.setMessageHandler(nil)
+    }
+    /// Live library probe. [exists] is false when the asset is missing, trashed,
+    /// or empty. [sizeBytes] is 0 when the size cannot be proven.
+    let probeGalleryUrisChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.probeGalleryUris\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      probeGalleryUrisChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urisArg = args[0] as! [String]
+        api.probeGalleryUris(uris: urisArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      probeGalleryUrisChannel.setMessageHandler(nil)
+    }
+    /// OS Trash for the selected original URIs of one job. Siblings not listed
+    /// stay pending. Never deletes silently.
+    let requestTrashUrisChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.requestTrashUris\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      requestTrashUrisChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let jobIdArg = args[0] as! String
+        let originalUrisArg = args[1] as! [String]
+        api.requestTrashUris(jobId: jobIdArg, originalUris: originalUrisArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      requestTrashUrisChannel.setMessageHandler(nil)
     }
     let listSafetyNetHistoryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.aeroshrink.BatchQueueHostApi.listSafetyNetHistory\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

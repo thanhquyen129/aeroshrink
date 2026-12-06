@@ -407,6 +407,17 @@ final class BatchQueueCoordinator: @unchecked Sendable {
 
     // MARK: - Step 4: Explicit OS Trash & Safety Net Queries
 
+    func probeGalleryUris(uris: [String]) -> [GalleryUriProbe] {
+        return uris.prefix(500).map { uri in
+            let probe = galleryCommitter.probeGalleryUri(uri)
+            return GalleryUriProbe(
+                uri: uri,
+                exists: probe.exists,
+                sizeBytes: probe.sizeBytes
+            )
+        }
+    }
+
     func requestTrashOriginals(jobId: String) async -> TrashOriginalsResult {
         let result = await galleryCommitter.requestTrashOriginals(
             jobId: jobId,
@@ -417,6 +428,49 @@ final class BatchQueueCoordinator: @unchecked Sendable {
             emitSnapshot(snap)
         }
         return result
+    }
+
+    func requestTrashUris(jobId: String, originalUris: [String]) async -> TrashOriginalsResult {
+        let live = (try? database.loadLiveBatchSourceUris()) ?? []
+        let filtered = originalUris.filter { uri in
+            !live.contains { Self.galleryUrisMatch($0, uri) }
+        }
+        if filtered.isEmpty {
+            return TrashOriginalsResult(
+                jobId: jobId,
+                status: .nothingToTrash,
+                requestedCount: 0,
+                trashedCount: 0,
+                skippedNonGalleryCount: 0,
+                bytesMarkedForTrash: 0,
+                trashExpiresAtEpochMs: 0,
+                message: "No selected originals are still safe to move to Trash."
+            )
+        }
+        let result = await galleryCommitter.requestTrashOriginalUris(
+            jobId: jobId,
+            originalUris: filtered,
+            database: database,
+            nowMs: currentEpochMs()
+        )
+        if let snap = try? getJobSnapshot(jobId: jobId) {
+            emitSnapshot(snap)
+        }
+        return result
+    }
+
+    private static func galleryUrisMatch(_ lhs: String, _ rhs: String) -> Bool {
+        if lhs == rhs { return true }
+        return photoKey(lhs) == photoKey(rhs)
+    }
+
+    private static func photoKey(_ uri: String) -> String {
+        let trimmed = uri.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "phasset://"
+        if trimmed.lowercased().hasPrefix(prefix) {
+            return String(trimmed.dropFirst(prefix.count))
+        }
+        return trimmed
     }
 
     func listSafetyNetHistory(limit: Int) throws -> [SafetyNetRecord] {

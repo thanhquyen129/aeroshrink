@@ -113,6 +113,12 @@ interface GalleryMediaStorePort {
 
     fun existsInGallery(uriString: String): Boolean
 
+    /**
+     * Bytes of a gallery item that is still visible (not trashed, size > 0).
+     * Returns 0 when the item is missing, trashed, empty, or not a readable file.
+     */
+    fun visibleByteCount(uriString: String): Long
+
     fun normalizeToMediaStoreUri(uriString: String, mediaTypeHint: BatchMediaType? = null): Uri?
 
     fun createTrashIntentSender(mediaUris: List<Uri>): IntentSender
@@ -325,19 +331,62 @@ class AndroidGalleryMediaStorePort(
         }
     }
 
-    override fun existsInGallery(uriString: String): Boolean {
-        if (uriString.isBlank()) return false
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return false
-        return if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
-            runCatching {
-                resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                    afd.length != 0L
-                } ?: false
-            }.getOrDefault(false)
-        } else {
-            val file = File(uriString)
-            file.exists() && file.isFile && file.length() > 0L
+    override fun existsInGallery(uriString: String): Boolean = visibleByteCount(uriString) > 0L
+
+    override fun visibleByteCount(uriString: String): Long {
+        val trimmed = uriString.trim()
+        if (trimmed.isEmpty()) return 0L
+        val parsed = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return 0L
+        if (parsed.scheme == null || parsed.scheme == ContentResolver.SCHEME_FILE) {
+            val path = if (parsed.scheme == ContentResolver.SCHEME_FILE) parsed.path ?: trimmed else trimmed
+            val file = File(path)
+            val length = if (file.isFile) file.length() else 0L
+            return if (length > 0L) length else 0L
         }
+        if (parsed.scheme != ContentResolver.SCHEME_CONTENT) return 0L
+        val candidates = LinkedHashSet<String>()
+        candidates.add(trimmed)
+        for (key in MediaStoreUriNormalizer.expandEquivalentKeys(trimmed)) {
+            if (key.startsWith("content://")) candidates.add(key)
+        }
+        var best = 0L
+        for (candidate in candidates) {
+            val size = queryVisibleSize(Uri.parse(candidate))
+            if (size > best) best = size
+        }
+        return best
+    }
+
+    private fun queryVisibleSize(uri: Uri): Long {
+        val projection = if (sdkInt >= Build.VERSION_CODES.R) {
+            arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.IS_TRASHED)
+        } else {
+            arrayOf(MediaStore.MediaColumns.SIZE)
+        }
+        return runCatching {
+            resolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return 0L
+                if (sdkInt >= Build.VERSION_CODES.R) {
+                    val trashedIdx = cursor.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
+                    if (trashedIdx >= 0 && !cursor.isNull(trashedIdx) && cursor.getInt(trashedIdx) != 0) {
+                        return 0L
+                    }
+                }
+                val sizeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+                if (sizeIdx < 0 || cursor.isNull(sizeIdx)) return 0L
+                val size = cursor.getLong(sizeIdx)
+                if (size > 0L) size else 0L
+            } ?: 0L
+        }.getOrElse { openDescriptorSize(uri) }
+    }
+
+    private fun openDescriptorSize(uri: Uri): Long {
+        return runCatching {
+            resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                val length = afd.length
+                if (length > 0L) length else 0L
+            } ?: 0L
+        }.getOrDefault(0L)
     }
 
     override fun normalizeToMediaStoreUri(uriString: String, mediaTypeHint: BatchMediaType?): Uri? {
@@ -750,6 +799,8 @@ class AndroidGalleryCommitter(
      * - On API 30+: chunks URIs (max 100 per chunk) and routes `MediaStore.createTrashRequest`
      *   through [TrashConfirmationHostRegistry] (failing fast if Activity is detached).
      */
+    fun visibleByteCount(uriString: String): Long = mediaStorePort.visibleByteCount(uriString)
+
     suspend fun trashOriginals(
         jobId: String,
         untrashedMappings: List<SafetyNetItemMapping>,

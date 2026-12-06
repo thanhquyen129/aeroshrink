@@ -201,5 +201,17 @@
   "themeToDay": "दिन मोड पर जाएँ",
   "themeToNight": "रात मोड पर जाएँ",
   "themeSwitchedDay": "दिन मोड चालू है",
-  "themeSwitchedNight": "रात मोड चालू है"
+  "themeSwitchedNight": "रात मोड चालू है",
+  "itemQueuedProgress": "(प्रतीक्षा…)",
+  "historyPendingLine": "{count} फ़ाइलें पूरी — मूल फ़ाइलें साफ़ होने की प्रतीक्षा में",
+  "historyStatusRunning": "कंप्रेस हो रहा है",
+  "historyStatusAwaiting": "मूल फ़ाइलें हटानी बाकी",
+  "historyStatusTrashed": "ट्रैश में भेज दिया गया",
+  "historyEmpty": "अभी कोई कंप्रेशन सत्र नहीं है।",
+  "historyTrashJobCta": "मूल फ़ाइलें ट्रैश में भेजें",
+  "scanOriginalsCta": "न हटाई गई मूल फ़ाइलें खोजें",
+  "scanFoundSummary": "{count} मूल फ़ाइलें मिलीं — अभी {size} खाली करें",
+  "scanTrashCta": "{count} मूल फ़ाइलें ट्रैश में भेजें ({size})",
+  "scanEmpty": "कोई मूल फ़ाइल बाकी नहीं — आपकी लाइब्रेरी पहले से साफ़ है।",
+  "scanSelectAll": "सभी चुनें"
 }

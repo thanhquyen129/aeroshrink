@@ -181,6 +181,25 @@ class BatchQueueBridge(
         }
     }
 
+    override fun probeGalleryUris(
+        uris: List<String>,
+        callback: (Result<List<GalleryUriProbe>>) -> Unit,
+    ) {
+        launchAsync(callback) {
+            coordinator.probeGalleryUris(uris)
+        }
+    }
+
+    override fun requestTrashUris(
+        jobId: String,
+        originalUris: List<String>,
+        callback: (Result<TrashOriginalsResult>) -> Unit,
+    ) {
+        launchAsync(callback) {
+            coordinator.requestTrashUris(jobId, originalUris)
+        }
+    }
+
     override fun listSafetyNetHistory(
         limit: Long,
         callback: (Result<List<SafetyNetRecord>>) -> Unit,

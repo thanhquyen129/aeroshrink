@@ -201,5 +201,17 @@
   "themeToDay": "Gündüz moduna geç",
   "themeToNight": "Gece moduna geç",
   "themeSwitchedDay": "Gündüz modu açık",
-  "themeSwitchedNight": "Gece modu açık"
+  "themeSwitchedNight": "Gece modu açık",
+  "itemQueuedProgress": "(bekliyor…)",
+  "historyPendingLine": "{count} dosya bitti — Orijinaller temizlenmeyi bekliyor",
+  "historyStatusRunning": "Sıkıştırılıyor",
+  "historyStatusAwaiting": "Orijinaller silinmeyi bekliyor",
+  "historyStatusTrashed": "Çöp kutusuna taşındı",
+  "historyEmpty": "Henüz sıkıştırma oturumu yok.",
+  "historyTrashJobCta": "Orijinalleri çöp kutusuna taşı",
+  "scanOriginalsCta": "Silinmemiş orijinalleri tara",
+  "scanFoundSummary": "{count} orijinal duruyor — Hemen {size} boşalt",
+  "scanTrashCta": "{count} orijinali çöp kutusuna taşı ({size})",
+  "scanEmpty": "Silinecek orijinal kalmadı — Kitaplığınız zaten düzenli.",
+  "scanSelectAll": "Tümünü seç"
 }

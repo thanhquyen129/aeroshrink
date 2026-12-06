@@ -17,9 +17,12 @@ import com.tbapp.aeroshrink.bridge.CompressionRequest
 import com.tbapp.aeroshrink.bridge.CompressionResult
 import com.tbapp.aeroshrink.bridge.CompressionStatus
 import com.tbapp.aeroshrink.bridge.EnqueueBatchRequest
+import com.tbapp.aeroshrink.bridge.GalleryUriProbe
 import com.tbapp.aeroshrink.bridge.SafetyNetItemMapping
 import com.tbapp.aeroshrink.bridge.SafetyNetRecord
+import com.tbapp.aeroshrink.bridge.SafetyNetTrashStatus
 import com.tbapp.aeroshrink.bridge.TrashOriginalsResult
+import com.tbapp.aeroshrink.bridge.TrashOutcomeStatus
 import com.tbapp.aeroshrink.engine.common.StorageFailureSignals
 import com.tbapp.aeroshrink.engine.common.StorageGuard
 import com.tbapp.aeroshrink.engine.image.PerceptualImageCompressor
@@ -585,16 +588,67 @@ class BatchQueueCoordinator(
         }
     }
 
+    fun probeGalleryUris(uris: List<String>): List<GalleryUriProbe> {
+        if (uris.isEmpty()) return emptyList()
+        return uris.take(500).map { uri ->
+            val size = galleryCommitter.visibleByteCount(uri)
+            GalleryUriProbe(
+                uri = uri,
+                exists = size > 0L,
+                sizeBytes = size,
+            )
+        }
+    }
+
     suspend fun requestTrashOriginals(jobId: String): TrashOriginalsResult {
         val untrashed = database.listUntrashedSafetyNetMappings(jobId)
-        val execution = galleryCommitter.trashOriginals(jobId, untrashed)
+        return commitTrash(jobId, untrashed, siblingCount = untrashed.size)
+    }
+
+    suspend fun requestTrashUris(jobId: String, originalUris: List<String>): TrashOriginalsResult {
+        val untrashed = database.listUntrashedSafetyNetMappings(jobId)
+        val selected = GalleryTrashSelection.select(
+            mappings = untrashed,
+            requestedOriginalUris = originalUris.toSet(),
+            liveSourceUris = database.loadLiveBatchSourceUris(),
+            visibleBytes = galleryCommitter::visibleByteCount,
+        )
+        if (selected.isEmpty()) {
+            return TrashOriginalsResult(
+                jobId = jobId,
+                status = TrashOutcomeStatus.NOTHING_TO_TRASH,
+                requestedCount = 0L,
+                trashedCount = 0L,
+                skippedNonGalleryCount = 0L,
+                bytesMarkedForTrash = 0L,
+                trashExpiresAtEpochMs = 0L,
+                message = "No selected originals are still safe to move to Trash.",
+            )
+        }
+        return commitTrash(jobId, selected, siblingCount = untrashed.size)
+    }
+
+    private suspend fun commitTrash(
+        jobId: String,
+        mappings: List<SafetyNetItemMapping>,
+        siblingCount: Int,
+    ): TrashOriginalsResult {
+        val execution = galleryCommitter.trashOriginals(jobId, mappings)
+        val status = if (
+            execution.safetyNetTrashStatus == SafetyNetTrashStatus.TRASHED &&
+            mappings.size < siblingCount
+        ) {
+            SafetyNetTrashStatus.PARTIAL
+        } else {
+            execution.safetyNetTrashStatus
+        }
         if (execution.trashedMappingIds.isNotEmpty() ||
-            execution.result.status != com.tbapp.aeroshrink.bridge.TrashOutcomeStatus.NOTHING_TO_TRASH
+            execution.result.status != TrashOutcomeStatus.NOTHING_TO_TRASH
         ) {
             database.recordTrashOutcome(
                 jobId = jobId,
                 trashedMappingIds = execution.trashedMappingIds,
-                trashStatus = execution.safetyNetTrashStatus,
+                trashStatus = status,
                 trashedAtMs = execution.trashedAtEpochMs,
                 trashExpiresAtMs = execution.result.trashExpiresAtEpochMs,
                 nowMs = clockMillis(),

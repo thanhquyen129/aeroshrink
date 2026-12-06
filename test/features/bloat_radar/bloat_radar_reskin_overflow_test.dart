@@ -322,6 +322,18 @@ class _Batch implements BatchQueueGateway {
   }
 
   @override
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async =>
+      const [];
+
+  @override
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<List<SafetyNetRecord>> listSafetyNetHistory(int limit) async =>
       const [];
 

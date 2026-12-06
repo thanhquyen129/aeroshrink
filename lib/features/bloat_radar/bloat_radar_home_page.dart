@@ -14,7 +14,8 @@ import '../monetization/freemium_gate.dart';
 import '../monetization/lifetime_paywall_page.dart';
 import '../monetization/monetization_controller.dart';
 import '../preview/quick_lightbox_page.dart';
-import '../safety_net/safety_net_history_sheet.dart';
+import '../safety_net/compression_history.dart';
+import '../safety_net/compression_history_page.dart';
 import '../../platform/system_mailbox.dart';
 import '../../theme/aeroshrink_theme_controller.dart';
 import '../shrink_flow/batch_progress_page.dart';
@@ -62,6 +63,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
   void initState() {
     super.initState();
     c.addListener(_onChanged);
+    widget.batchQueueRepository.addListener(_onChanged);
     widget.monetization.addListener(_onChanged);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_restoreViewMode());
@@ -71,6 +73,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(c.reattachActiveShrink());
+      unawaited(widget.batchQueueRepository.refreshJobsAndHistory());
     }
   }
 
@@ -92,6 +95,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     c.removeListener(_onChanged);
+    widget.batchQueueRepository.removeListener(_onChanged);
     widget.monetization.removeListener(_onChanged);
     super.dispose();
   }
@@ -107,18 +111,27 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
     );
   }
 
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CompressionHistoryPage(
+          controller: c,
+          repository: widget.batchQueueRepository,
+        ),
+      ),
+    );
+  }
+
   void _onItemTap(String assetId) {
-    if (c.compressingPercentFor(assetId) != null) {
+    if (c.isSelectionLocked(assetId)) {
       _openBatchProgress();
       return;
     }
     c.toggleSelection(assetId);
   }
 
-  String? _compressingLabel(AeroShrinkStrings strings, String assetId) {
-    final percent = c.compressingPercentFor(assetId);
-    if (percent == null) return null;
-    return strings.itemCompressingProgress('$percent');
+  String? _activityLabel(AeroShrinkStrings strings, String assetId) {
+    return activityLabelFor(c, strings, assetId);
   }
 
   void _onChanged() {
@@ -206,15 +219,11 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
                 );
               },
         onPaywall: _openPaywall,
-        onHistory: () {
-          showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => SafetyNetHistorySheet(
-              repository: widget.batchQueueRepository,
-            ),
-          );
-        },
+        pendingCleanupCount: pendingOriginalCleanupCount(
+          jobs: widget.batchQueueRepository.jobs,
+          records: widget.batchQueueRepository.safetyNetHistory,
+        ),
+        onHistory: _openHistory,
       ),
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -346,6 +355,11 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
       onSort: () => _openSortSheet(s, palette),
       onToggleView: _toggleView,
       onOpenProgress: _openBatchProgress,
+      pendingCleanupCount: pendingOriginalCleanupCount(
+        jobs: widget.batchQueueRepository.jobs,
+        records: widget.batchQueueRepository.safetyNetHistory,
+      ),
+      onPendingCleanup: _openHistory,
     );
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -386,6 +400,7 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
                 palette: palette,
                 onToggle: _onItemTap,
                 onLongPressStart: (index) {
+                  if (c.isSelectionLocked(items[index].assetId)) return;
                   _selectMode = true;
                   _anchorIndex = index;
                   _lastRangeEnd = null;
@@ -420,9 +435,10 @@ class _BloatRadarHomePageState extends State<BloatRadarHomePage>
                     bytes: c.thumbnailBytes(item.assetId),
                     strings: s,
                     palette: palette,
-                    compressingLabel: _compressingLabel(s, item.assetId),
+                    compressingLabel: _activityLabel(s, item.assetId),
                     onToggle: () => _onItemTap(item.assetId),
                     onLongPressStart: () {
+                      if (c.isSelectionLocked(item.assetId)) return;
                       _selectMode = true;
                       _anchorIndex = index;
                       _lastRangeEnd = null;
@@ -585,6 +601,61 @@ String _bucketLabel(AeroShrinkStrings s, BloatBucketId id) {
   };
 }
 
+String? activityLabelFor(
+  BloatRadarController controller,
+  AeroShrinkStrings strings,
+  String assetId,
+) {
+  switch (controller.batchLockFor(assetId)) {
+    case GalleryBatchLock.running:
+      final percent = controller.compressingPercentFor(assetId) ?? 0;
+      return strings.itemCompressingProgress('$percent');
+    case GalleryBatchLock.queued:
+      return strings.itemQueuedProgress;
+    case GalleryBatchLock.none:
+      return null;
+  }
+}
+
+class _PendingCleanupLine extends StatelessWidget {
+  const _PendingCleanupLine({
+    required this.palette,
+    required this.label,
+    required this.onTap,
+  });
+
+  final AeroShrinkPalette palette;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.chipInactive,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: const Key('pending-originals-banner'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 8),
+          child: Text(
+            label,
+            key: const Key('pending-originals-banner-text'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: palette.emeraldAccent,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 String _clock(int durationMs) {
   final seconds = (durationMs / 1000).round();
   final minutes = seconds ~/ 60;
@@ -629,6 +700,7 @@ class _HomeBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onLanguage,
     required this.onPaywall,
     required this.onHistory,
+    required this.pendingCleanupCount,
     this.themeTooltip,
     this.themeIcon,
     this.onTheme,
@@ -640,6 +712,7 @@ class _HomeBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onLanguage;
   final VoidCallback onPaywall;
   final VoidCallback onHistory;
+  final int pendingCleanupCount;
   final String? themeTooltip;
   final IconData? themeIcon;
   final VoidCallback? onTheme;
@@ -694,10 +767,12 @@ class _HomeBar extends StatelessWidget implements PreferredSizeWidget {
                 onPressed: onPaywall,
               ),
               _BarIcon(
+                buttonKey: const Key('history-button'),
                 tooltip: strings.safetyNetTitle,
                 icon: Icons.history,
                 color: palette.textPrimary,
                 onPressed: onHistory,
+                badgeColor: pendingCleanupCount > 0 ? palette.emeraldAccent : null,
               ),
             ],
           ),
@@ -715,6 +790,7 @@ class _BarIcon extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
+    this.badgeColor,
   });
 
   final Key? buttonKey;
@@ -722,6 +798,7 @@ class _BarIcon extends StatelessWidget {
   final IconData icon;
   final Color color;
   final VoidCallback onPressed;
+  final Color? badgeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -734,7 +811,28 @@ class _BarIcon extends StatelessWidget {
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Icon(icon, size: 20, color: color),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(child: Icon(icon, size: 20, color: color)),
+              if (badgeColor != null)
+                PositionedDirectional(
+                  top: 4,
+                  end: 4,
+                  child: SizedBox(
+                    key: const Key('history-pending-badge'),
+                    width: 8,
+                    height: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -786,6 +884,8 @@ class _HomeHeader extends StatelessWidget {
     required this.onSort,
     required this.onToggleView,
     required this.onOpenProgress,
+    required this.pendingCleanupCount,
+    required this.onPendingCleanup,
   });
 
   final AeroShrinkStrings strings;
@@ -797,6 +897,8 @@ class _HomeHeader extends StatelessWidget {
   final VoidCallback onSort;
   final VoidCallback onToggleView;
   final VoidCallback onOpenProgress;
+  final int pendingCleanupCount;
+  final VoidCallback onPendingCleanup;
 
   @override
   Widget build(BuildContext context) {
@@ -831,6 +933,13 @@ class _HomeHeader extends StatelessWidget {
                   strings: s,
                   palette: palette,
                   onOpen: onOpenProgress,
+                )
+              : null,
+          reminder: !controller.showsLibraryProgress && pendingCleanupCount > 0
+              ? _PendingCleanupLine(
+                  palette: palette,
+                  label: s.historyPendingLine('$pendingCleanupCount'),
+                  onTap: onPendingCleanup,
                 )
               : null,
         ),
@@ -911,6 +1020,7 @@ class _HeroCard extends StatelessWidget {
     required this.metric,
     required this.detail,
     this.progress,
+    this.reminder,
   });
 
   final AeroShrinkPalette palette;
@@ -918,6 +1028,7 @@ class _HeroCard extends StatelessWidget {
   final String metric;
   final String detail;
   final Widget? progress;
+  final Widget? reminder;
 
   @override
   Widget build(BuildContext context) {
@@ -971,6 +1082,10 @@ class _HeroCard extends StatelessWidget {
             if (progress != null) ...[
               const SizedBox(height: 10),
               progress!,
+            ],
+            if (reminder != null) ...[
+              const SizedBox(height: 8),
+              reminder!,
             ],
           ],
         ),
@@ -1182,13 +1297,15 @@ class _MediaCard extends StatelessWidget {
     final videoLike = header.kind == ScanMediaKind.video ||
         header.kind == ScanMediaKind.motionPhoto ||
         header.kind == ScanMediaKind.livePhoto;
+    final locked = compressingLabel != null;
     return MetaData(
       metaData: index,
       child: GestureDetector(
         onTap: onToggle,
-        onLongPressStart: (_) => onLongPressStart(),
-        onLongPressMoveUpdate: (details) =>
-            onLongPressMove(details.globalPosition),
+        onLongPressStart: locked ? null : (_) => onLongPressStart(),
+        onLongPressMoveUpdate: locked
+            ? null
+            : (details) => onLongPressMove(details.globalPosition),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected ? palette.cardSelected : palette.card,
@@ -1207,22 +1324,27 @@ class _MediaCard extends StatelessWidget {
                     ),
                   ],
           ),
-          child: Padding(
+            child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _Thumb(
-                  palette: palette,
-                  bytes: bytes,
-                  showPlay: videoLike,
+                Opacity(
+                  opacity: locked ? 0.6 : 1,
+                  child: _Thumb(
+                    palette: palette,
+                    bytes: bytes,
+                    showPlay: videoLike,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Opacity(
+                        opacity: locked ? 0.6 : 1,
+                        child: Row(
                         children: [
                           Expanded(
                             child: Text(
@@ -1253,9 +1375,12 @@ class _MediaCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                        ),
                       ),
                       if (meta.isNotEmpty)
-                        Text(
+                        Opacity(
+                          opacity: locked ? 0.6 : 1,
+                          child: Text(
                           meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1264,10 +1389,13 @@ class _MediaCard extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
+                        ),
                       Row(
                         children: [
                           Flexible(
-                            child: Text(
+                            child: Opacity(
+                              opacity: locked ? 0.6 : 1,
+                              child: Text(
                               formatBytes(item.sizeBytes),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1278,6 +1406,7 @@ class _MediaCard extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
+                            ),
                             ),
                           ),
                           if (compressingLabel != null) ...[
@@ -1324,7 +1453,14 @@ class _MediaCard extends StatelessWidget {
                       semanticsLabel: strings.sortMostBloated,
                     ),
                     const SizedBox(height: 8),
-                    _SelectMark(palette: palette, selected: selected),
+                    Opacity(
+                      opacity: locked ? 0.6 : 1,
+                      child: _SelectMark(
+                        palette: palette,
+                        selected: selected && !locked,
+                        enabled: !locked,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -1454,28 +1590,45 @@ class _BloatPill extends StatelessWidget {
 }
 
 class _SelectMark extends StatelessWidget {
-  const _SelectMark({required this.palette, required this.selected});
+  const _SelectMark({
+    required this.palette,
+    required this.selected,
+    this.enabled = true,
+  });
 
   final AeroShrinkPalette palette;
   final bool selected;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 24,
-      height: 24,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: selected ? palette.chipActive : palette.card,
-          border: Border.all(
-            color: selected ? palette.chipActive : palette.cardBorder,
-            width: 1.4,
+    return Semantics(
+      enabled: enabled,
+      button: enabled,
+      child: SizedBox(
+        width: 24,
+        height: 24,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: !enabled
+                ? palette.chipInactive
+                : selected
+                    ? palette.chipActive
+                    : palette.card,
+            border: Border.all(
+            color: !enabled
+                ? palette.cardBorder
+                : selected
+                      ? palette.chipActive
+                      : palette.cardBorder,
+              width: 1.4,
+            ),
           ),
+          child: selected && enabled
+              ? Icon(Icons.check, size: 16, color: palette.chipActiveText)
+              : null,
         ),
-        child: selected
-            ? Icon(Icons.check, size: 16, color: palette.chipActiveText)
-            : null,
       ),
     );
   }
@@ -1569,7 +1722,7 @@ class _ThumbSliver extends StatelessWidget {
             (constraints.crossAxisExtent - spacing * (crossAxisCount - 1)) /
                 crossAxisCount;
         final includeProgress = items.any(
-          (item) => controller.compressingPercentFor(item.assetId) != null,
+          (item) => controller.isSelectionLocked(item.assetId),
         );
         final footer = _thumbFooterExtent(
           context,
@@ -1594,12 +1747,8 @@ class _ThumbSliver extends StatelessWidget {
                 bytes: controller.thumbnailBytes(item.assetId),
                 strings: strings,
                 palette: palette,
-                compressingLabel: () {
-                  final percent =
-                      controller.compressingPercentFor(item.assetId);
-                  if (percent == null) return null;
-                  return strings.itemCompressingProgress('$percent');
-                }(),
+                compressingLabel:
+                    activityLabelFor(controller, strings, item.assetId),
                 onToggle: () => onToggle(item.assetId),
                 onLongPressStart: () => onLongPressStart(index),
                 onLongPressMove: onLongPressMove,
@@ -1650,6 +1799,7 @@ class _ThumbTile extends StatelessWidget {
     final videoLike = header.kind == ScanMediaKind.video ||
         header.kind == ScanMediaKind.motionPhoto ||
         header.kind == ScanMediaKind.livePhoto;
+    final locked = compressingLabel != null;
     const strut = StrutStyle(fontSize: 12, height: 1, forceStrutHeight: true);
     final nameStyle = TextStyle(
       color: palette.textPrimary,
@@ -1661,9 +1811,10 @@ class _ThumbTile extends StatelessWidget {
       metaData: index,
       child: GestureDetector(
         onTap: onToggle,
-        onLongPressStart: (_) => onLongPressStart(),
-        onLongPressMoveUpdate: (details) =>
-            onLongPressMove(details.globalPosition),
+        onLongPressStart: locked ? null : (_) => onLongPressStart(),
+        onLongPressMoveUpdate: locked
+            ? null
+            : (details) => onLongPressMove(details.globalPosition),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected ? palette.cardSelected : palette.card,
@@ -1676,7 +1827,9 @@ class _ThumbTile extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: ClipRRect(
+                child: Opacity(
+                  opacity: locked ? 0.6 : 1,
+                  child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(11),
                   ),
@@ -1713,8 +1866,11 @@ class _ThumbTile extends StatelessWidget {
                       PositionedDirectional(
                         top: 4,
                         end: 4,
-                        child:
-                            _SelectMark(palette: palette, selected: selected),
+                        child: _SelectMark(
+                          palette: palette,
+                          selected: selected && !locked,
+                          enabled: !locked,
+                        ),
                       ),
                       PositionedDirectional(
                         bottom: 2,
@@ -1742,6 +1898,7 @@ class _ThumbTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  ),
                 ),
               ),
               SizedBox(
@@ -1751,15 +1908,20 @@ class _ThumbTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Opacity(
+                        opacity: locked ? 0.6 : 1,
+                        child: Text(
                         header.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         strutStyle: strut,
                         style: nameStyle,
                       ),
+                      ),
                       const SizedBox(height: 4),
-                      Row(
+                      Opacity(
+                        opacity: locked ? 0.6 : 1,
+                        child: Row(
                         children: [
                           Expanded(
                             child: Text(
@@ -1783,6 +1945,7 @@ class _ThumbTile extends StatelessWidget {
                             dense: true,
                           ),
                         ],
+                        ),
                       ),
                       if (compressingLabel != null)
                         Padding(

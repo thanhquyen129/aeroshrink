@@ -74,6 +74,11 @@ private final class FakeGalleryCommitter: GalleryCommitOperating, @unchecked Sen
         return committedUris.contains(uri)
     }
 
+    func probeGalleryUri(_ uri: String) -> (exists: Bool, sizeBytes: Int64) {
+        let exists = verifyAssetExists(uri: uri)
+        return exists ? (true, 1024) : (false, 0)
+    }
+
     func removeCommittedUri(_ uri: String) {
         lock.lock()
         committedUris.remove(uri)
@@ -85,7 +90,27 @@ private final class FakeGalleryCommitter: GalleryCommitOperating, @unchecked Sen
         database: BatchQueueDatabase,
         nowMs: Int64
     ) async -> TrashOriginalsResult {
-        let pending = (try? database.listSafetyNetMappings(jobId: jobId, pendingTrashOnly: true)) ?? []
+        return await requestTrashOriginalUris(
+            jobId: jobId,
+            originalUris: [],
+            database: database,
+            nowMs: nowMs
+        )
+    }
+
+    func requestTrashOriginalUris(
+        jobId: String,
+        originalUris: [String],
+        database: BatchQueueDatabase,
+        nowMs: Int64
+    ) async -> TrashOriginalsResult {
+        let allPending = (try? database.listSafetyNetMappings(jobId: jobId, pendingTrashOnly: true)) ?? []
+        let pending: [SafetyNetItemMapping]
+        if originalUris.isEmpty {
+            pending = allPending
+        } else {
+            pending = allPending.filter { originalUris.contains($0.originalUri) }
+        }
         var verifiedIds: [String] = []
         var skipped: Int64 = 0
         var bytes: Int64 = 0

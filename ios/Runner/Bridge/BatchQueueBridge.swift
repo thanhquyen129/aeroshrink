@@ -289,6 +289,29 @@ final class BatchQueueBridge: BatchQueueHostApi, @unchecked Sendable {
         }
     }
 
+    func probeGalleryUris(
+        uris: [String],
+        completion: @escaping (Result<[GalleryUriProbe], Error>) -> Void
+    ) {
+        Task { [weak self] in
+            guard let self = self else { return }
+            let probes = self.coordinator.probeGalleryUris(uris: uris)
+            self.deliverToMain { completion(.success(probes)) }
+        }
+    }
+
+    func requestTrashUris(
+        jobId: String,
+        originalUris: [String],
+        completion: @escaping (Result<TrashOriginalsResult, Error>) -> Void
+    ) {
+        Task { [weak self] in
+            guard let self = self else { return }
+            let result = await self.coordinator.requestTrashUris(jobId: jobId, originalUris: originalUris)
+            self.deliverToMain { completion(.success(result)) }
+        }
+    }
+
     func listSafetyNetHistory(
         limit: Int64,
         completion: @escaping (Result<[SafetyNetRecord], Error>) -> Void

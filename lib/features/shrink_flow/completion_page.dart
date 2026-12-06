@@ -9,7 +9,7 @@ import '../batch_queue/batch_queue_repository.dart';
 import '../bloat_radar/bloat_radar_controller.dart';
 import '../bloat_radar/format_bytes.dart';
 import '../cloud_bill/cloud_savings_calculator.dart';
-import '../safety_net/safety_net_history_sheet.dart';
+import '../safety_net/compression_history_page.dart';
 
 class CompletionPage extends StatefulWidget {
   const CompletionPage({
@@ -183,11 +183,12 @@ class _CompletionPageState extends State<CompletionPage>
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => SafetyNetHistorySheet(
-                      repository: widget.batchQueueRepository,
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CompressionHistoryPage(
+                        controller: widget.controller,
+                        repository: widget.batchQueueRepository,
+                      ),
                     ),
                   );
                 },

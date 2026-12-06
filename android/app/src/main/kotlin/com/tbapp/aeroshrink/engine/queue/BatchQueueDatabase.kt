@@ -778,6 +778,25 @@ class BatchQueueDatabase(
         excluded
     }
 
+    /** Source URIs of items that are still queued or running. */
+    fun loadLiveBatchSourceUris(): Set<String> = runSerialized {
+        val db = helper.readableDatabase
+        val live = HashSet<String>()
+        db.rawQuery(
+            """
+            SELECT source_uri FROM batch_items
+            WHERE status IN ('QUEUED', 'RUNNING')
+            """.trimIndent(),
+            null,
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val uri = cursor.getNullableString(0)
+                if (!uri.isNullOrBlank()) live.add(uri)
+            }
+        }
+        live
+    }
+
     fun listSafetyNetHistory(limit: Int): List<SafetyNetRecord> = runSerialized {
         val db = helper.readableDatabase
         val safeLimit = limit.coerceIn(1, 500)

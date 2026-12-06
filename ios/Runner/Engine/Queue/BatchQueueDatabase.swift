@@ -1168,6 +1168,24 @@ final class BatchQueueDatabase: @unchecked Sendable {
         }
     }
 
+    func loadLiveBatchSourceUris() throws -> Set<String> {
+        return try dbQueue.sync {
+            let sql = """
+            SELECT source_uri FROM batch_items
+            WHERE status IN ('QUEUED', 'RUNNING');
+            """
+            let stmt = try prepareUnlocked(sql)
+            defer { sqlite3_finalize(stmt) }
+            var live = Set<String>()
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                if let uri = columnText(stmt, 0), !uri.isEmpty {
+                    live.insert(uri)
+                }
+            }
+            return live
+        }
+    }
+
     // MARK: - Overnight Schedule Config
 
     static func defaultOvernightConfig() -> OvernightScheduleConfig {

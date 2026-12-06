@@ -28,8 +28,15 @@ protocol GalleryCommitOperating: AnyObject, Sendable {
         stripPrivacyMetadata: Bool
     ) async -> GalleryCommitOutcome
     func verifyAssetExists(uri: String) -> Bool
+    func probeGalleryUri(_ uri: String) -> (exists: Bool, sizeBytes: Int64)
     func requestTrashOriginals(
         jobId: String,
+        database: BatchQueueDatabase,
+        nowMs: Int64
+    ) async -> TrashOriginalsResult
+    func requestTrashOriginalUris(
+        jobId: String,
+        originalUris: [String],
         database: BatchQueueDatabase,
         nowMs: Int64
     ) async -> TrashOriginalsResult
@@ -107,7 +114,7 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         }
 
         let assetFetchResult: (asset: PHAsset, resource: PHAssetResource, estimatedSize: Int64, fileExt: String)? = autoreleasepool {
-            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [item.sourceUri], options: nil).firstObject else {
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photoAssetLocalIdentifier(from: item.sourceUri)], options: nil).firstObject else {
                 return nil
             }
             let resources = PHAssetResource.assetResources(for: asset)
@@ -341,12 +348,46 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
     }
 
     func verifyAssetExists(uri: String) -> Bool {
+        return probeGalleryUri(uri).exists
+    }
+
+    func probeGalleryUri(_ uri: String) -> (exists: Bool, sizeBytes: Int64) {
         return autoreleasepool {
             if let localPath = resolveLocalFilePath(from: uri) {
-                return fileManager.fileExists(atPath: localPath)
+                let size = (try? fileManager.attributesOfItem(atPath: localPath)[.size] as? NSNumber)?.int64Value ?? 0
+                return size > 0 ? (true, size) : (false, 0)
             }
-            return PHAsset.fetchAssets(withLocalIdentifiers: [uri], options: nil).firstObject != nil
+            let identifier = photoAssetLocalIdentifier(from: uri)
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
+                return (false, 0)
+            }
+            var total: Int64 = 0
+            for resource in PHAssetResource.assetResources(for: asset) {
+                let reported = (resource.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
+                if reported > 0 {
+                    total += reported
+                }
+            }
+            return (true, total)
         }
+    }
+
+    func photoAssetLocalIdentifier(from uri: String) -> String {
+        let trimmed = uri.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "phasset://"
+        if trimmed.lowercased().hasPrefix(prefix) {
+            return String(trimmed.dropFirst(prefix.count))
+        }
+        return trimmed
+    }
+
+    private func originalUriMatches(_ candidate: String, allowed: [String]) -> Bool {
+        let candidateId = photoAssetLocalIdentifier(from: candidate)
+        for item in allowed {
+            if item == candidate { return true }
+            if photoAssetLocalIdentifier(from: item) == candidateId { return true }
+        }
+        return false
     }
 
     // MARK: - Step 4: Explicit User-Confirmed Batch OS Trash (Recently Deleted 30 Days)
@@ -355,6 +396,37 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         jobId: String,
         database: BatchQueueDatabase,
         nowMs: Int64
+    ) async -> TrashOriginalsResult {
+        return await requestTrashOriginalUris(
+            jobId: jobId,
+            originalUris: [],
+            database: database,
+            nowMs: nowMs,
+            restrictToOriginalUris: false
+        )
+    }
+
+    func requestTrashOriginalUris(
+        jobId: String,
+        originalUris: [String],
+        database: BatchQueueDatabase,
+        nowMs: Int64
+    ) async -> TrashOriginalsResult {
+        return await requestTrashOriginalUris(
+            jobId: jobId,
+            originalUris: originalUris,
+            database: database,
+            nowMs: nowMs,
+            restrictToOriginalUris: true
+        )
+    }
+
+    private func requestTrashOriginalUris(
+        jobId: String,
+        originalUris: [String],
+        database: BatchQueueDatabase,
+        nowMs: Int64,
+        restrictToOriginalUris: Bool
     ) async -> TrashOriginalsResult {
         let pendingMappings: [SafetyNetItemMapping]
         do {
@@ -385,11 +457,32 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
             )
         }
 
+        let scopedMappings: [SafetyNetItemMapping]
+        if restrictToOriginalUris {
+            scopedMappings = pendingMappings.filter { mapping in
+                originalUriMatches(mapping.originalUri, allowed: originalUris)
+            }
+        } else {
+            scopedMappings = pendingMappings
+        }
+        guard !scopedMappings.isEmpty else {
+            return TrashOriginalsResult(
+                jobId: jobId,
+                status: .nothingToTrash,
+                requestedCount: 0,
+                trashedCount: 0,
+                skippedNonGalleryCount: 0,
+                bytesMarkedForTrash: 0,
+                trashExpiresAtEpochMs: 0,
+                message: "No selected originals are still safe to move to Trash."
+            )
+        }
+
         guard isPhotoLibraryAuthorizedForRead() else {
             return TrashOriginalsResult(
                 jobId: jobId,
                 status: .permissionDenied,
-                requestedCount: Int64(pendingMappings.count),
+                requestedCount: Int64(scopedMappings.count),
                 trashedCount: 0,
                 skippedNonGalleryCount: 0,
                 bytesMarkedForTrash: 0,
@@ -405,8 +498,13 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         var skippedNonGalleryCount: Int64 = 0
 
         autoreleasepool {
-            for mapping in pendingMappings {
-                guard verifyAssetExists(uri: mapping.compressedUri) else {
+            for mapping in scopedMappings {
+                let compressed = probeGalleryUri(mapping.compressedUri)
+                guard compressed.exists else {
+                    skippedNonGalleryCount += 1
+                    continue
+                }
+                if compressed.sizeBytes <= 0, resolveLocalFilePath(from: mapping.compressedUri) != nil {
                     skippedNonGalleryCount += 1
                     continue
                 }
@@ -414,7 +512,8 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
                     skippedNonGalleryCount += 1
                     continue
                 }
-                if let originalAsset = PHAsset.fetchAssets(withLocalIdentifiers: [mapping.originalUri], options: nil).firstObject {
+                let originalId = photoAssetLocalIdentifier(from: mapping.originalUri)
+                if let originalAsset = PHAsset.fetchAssets(withLocalIdentifiers: [originalId], options: nil).firstObject {
                     verifiedAssets.append(originalAsset)
                     verifiedMappingIds.append(mapping.mappingId)
                     verifiedBytes += max(0, mapping.originalSizeBytes)
@@ -457,7 +556,8 @@ final class IOSGalleryCommitter: GalleryCommitOperating, @unchecked Sendable {
         switch deleteResult {
         case .success:
             let expiresAtMs = nowMs + BatchQueueDatabase.safetyNetRetentionMs
-            let allTrashed = verifiedMappingIds.count == pendingMappings.count
+            let allTrashed = verifiedMappingIds.count == pendingMappings.count &&
+                scopedMappings.count == pendingMappings.count
             let trashStatus: SafetyNetTrashStatus = allTrashed ? .trashed : .partial
             try? database.markMappingsTrashed(
                 jobId: jobId,

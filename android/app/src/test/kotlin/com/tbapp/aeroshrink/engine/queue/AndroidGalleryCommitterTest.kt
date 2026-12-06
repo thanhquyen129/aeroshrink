@@ -329,6 +329,10 @@ class AndroidGalleryCommitterTest {
             return uriString in existingGalleryUris
         }
 
+        override fun visibleByteCount(uriString: String): Long {
+            return if (uriString in existingGalleryUris) 1L else 0L
+        }
+
         override fun normalizeToMediaStoreUri(uriString: String, mediaTypeHint: BatchMediaType?): Uri? {
             val parsed = Uri.parse(uriString)
             return if (AndroidGalleryCommitter.isMediaStoreUri(parsed)) parsed else null

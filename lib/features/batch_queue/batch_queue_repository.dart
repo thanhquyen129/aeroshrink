@@ -404,6 +404,57 @@ final class BatchQueueRepository extends ChangeNotifier {
   /// Explicit user-initiated safe OS Trash flow.
   /// Never invoked automatically during batch completion or overnight runs.
   Future<TrashOriginalsResult?> requestTrashOriginals(String jobId) async {
+    return _runTrash(
+      jobId,
+      () => _gateway.requestTrashOriginals(jobId),
+    );
+  }
+
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) async {
+    if (_isDisposed || uris.isEmpty) return const <GalleryUriProbe>[];
+    _ensureListenersAttached();
+    try {
+      return await _gateway.probeGalleryUris(uris);
+    } catch (error) {
+      _lastErrorMessage = error.toString();
+      _safeNotify();
+      return const <GalleryUriProbe>[];
+    }
+  }
+
+  Future<TrashOriginalsResult?> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) async {
+    if (originalUris.isEmpty) return null;
+    return _runTrash(
+      jobId,
+      () => _gateway.requestTrashUris(jobId, originalUris),
+    );
+  }
+
+  Future<void> refreshJobsAndHistory() async {
+    if (_isDisposed) return;
+    _ensureListenersAttached();
+    try {
+      final results = await Future.wait<Object>(<Future<Object>>[
+        _gateway.listActiveAndRecentJobs(_defaultJobsLimit),
+        _gateway.listSafetyNetHistory(_defaultSafetyNetLimit),
+      ]);
+      if (_isDisposed) return;
+      _replaceJobs(results[0] as List<BatchJobSnapshot>);
+      _replaceSafetyNetHistory(results[1] as List<SafetyNetRecord>);
+    } catch (error) {
+      _lastErrorMessage = error.toString();
+    } finally {
+      _safeNotify();
+    }
+  }
+
+  Future<TrashOriginalsResult?> _runTrash(
+    String jobId,
+    Future<TrashOriginalsResult> Function() action,
+  ) async {
     if (_isDisposed || _trashingJobId != null) {
       return null;
     }
@@ -413,7 +464,7 @@ final class BatchQueueRepository extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final result = await _gateway.requestTrashOriginals(jobId);
+      final result = await action();
       if (_isDisposed) {
         return null;
       }

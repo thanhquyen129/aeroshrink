@@ -54,8 +54,8 @@ void main() {
     }
     tables[code] = {for (final key in keys) key: map[key]!};
   }
-  if (keys == null || keys.length != 203 || tables.length != 18) {
-    stderr.writeln('Expected 18 locales and 203 keys, got ${tables.length} / ${keys?.length}');
+  if (keys == null || keys.length != 215 || tables.length != 18) {
+    stderr.writeln('Expected 18 locales and 215 keys, got ${tables.length} / ${keys?.length}');
     exit(1);
   }
 

@@ -201,5 +201,17 @@
   "themeToDay": "切换到日间模式",
   "themeToNight": "切换到夜间模式",
   "themeSwitchedDay": "已开启日间模式",
-  "themeSwitchedNight": "已开启夜间模式"
+  "themeSwitchedNight": "已开启夜间模式",
+  "itemQueuedProgress": "(排队中…)",
+  "historyPendingLine": "已压缩 {count} 个文件 — 等待清理原件",
+  "historyStatusRunning": "正在压缩",
+  "historyStatusAwaiting": "等待删除原件",
+  "historyStatusTrashed": "已移入回收站",
+  "historyEmpty": "还没有压缩记录。",
+  "historyTrashJobCta": "将原件移入回收站",
+  "scanOriginalsCta": "扫描未删除的原件",
+  "scanFoundSummary": "找到 {count} 个未删除原件 — 立即释放 {size}",
+  "scanTrashCta": "将 {count} 个原件移入回收站（{size}）",
+  "scanEmpty": "没有未删除的原件 — 你的图库已经很整洁！",
+  "scanSelectAll": "全选"
 }

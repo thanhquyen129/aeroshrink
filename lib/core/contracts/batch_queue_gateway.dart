@@ -28,6 +28,11 @@ abstract interface class BatchQueueGateway {
 
   /// Explicit user-confirmed OS Trash request. Never invoked automatically.
   Future<TrashOriginalsResult> requestTrashOriginals(String jobId);
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris);
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  );
   Future<List<SafetyNetRecord>> listSafetyNetHistory(int limit);
   Future<List<SafetyNetItemMapping>> listSafetyNetMappings(String jobId);
 
@@ -131,6 +136,19 @@ final class PigeonBatchQueueGateway
   @override
   Future<TrashOriginalsResult> requestTrashOriginals(String jobId) {
     return _hostApi.requestTrashOriginals(jobId);
+  }
+
+  @override
+  Future<List<GalleryUriProbe>> probeGalleryUris(List<String> uris) {
+    return _hostApi.probeGalleryUris(uris);
+  }
+
+  @override
+  Future<TrashOriginalsResult> requestTrashUris(
+    String jobId,
+    List<String> originalUris,
+  ) {
+    return _hostApi.requestTrashUris(jobId, originalUris);
   }
 
   @override
